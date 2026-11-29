@@ -1,5 +1,5 @@
 /* EnglishPro Service Worker — PWA for GitHub Pages (relative paths) */
-var VERSION = "ep-pwa-20261129-2";
+var VERSION = "ep-pwa-20261129-3";
 var CORE = [
   "./",
   "./index.html",

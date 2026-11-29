@@ -1191,22 +1191,40 @@ html, body.m-body {
 
 
 
-/* ===== 英梦手机版 PWA 补丁：主屏幕底部空白 + 字号（2026-11-29） ===== */
-/* 根因：#app.m-app 的 max-height:100dvh 在 iOS standalone 里往往比实际窗口更矮，
-   Tab 栏因此悬空，下方留出一大块浅色空白。同时手机版把标题/统计/Tab 字号写死得偏小。 */
+/* ===== 英梦手机版 PWA 补丁：主屏幕底部空白 + 字号（2026-11-29-3） ===== */
+/* 字号补丁仍保留。底部大空白的真正原因是：iPhone 独立 PWA 里
+   env(safe-area-inset-bottom) 常被夸大成 Safari 工具栏高度（约 80–100px+），
+   空白在白色 .m-tabbar 内部、图标下方。这里把底部安全区封顶为 34px，
+   并让 #app.m-app 真正铺满窗口（不再使用 height:auto / min-height:0）。 */
+
+:root {
+  --safe-bottom: min(34px, env(safe-area-inset-bottom, 0px));
+}
 
 html, body.m-body {
   max-height: none;
   height: 100%;
+  height: 100svh;
+  height: -webkit-fill-available;
   min-height: 100%;
+  min-height: 100svh;
   min-height: -webkit-fill-available;
 }
 
 #app.m-app {
-  max-height: none;
-  height: auto;
-  inset: 0;
-  min-height: 0;
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  height: 100svh !important;
+  height: -webkit-fill-available !important;
+  max-height: none !important;
+  min-height: 100% !important;
+  min-height: 100svh !important;
+  min-height: -webkit-fill-available !important;
   --fs-body: 18px;
   --fs-sm: 15.5px;
   --fs-xs: 13.5px;
@@ -1220,27 +1238,43 @@ html, body.m-body {
   html, body.m-body {
     max-height: none;
     height: 100%;
+    height: 100svh;
+    height: -webkit-fill-available;
     min-height: 100%;
+    min-height: 100svh;
     min-height: -webkit-fill-available;
   }
   #app.m-app {
-    max-height: none;
-    height: auto;
-    inset: 0;
-    min-height: 0;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    height: 100svh !important;
+    height: -webkit-fill-available !important;
+    max-height: none !important;
+    min-height: 100% !important;
+    min-height: 100svh !important;
+    min-height: -webkit-fill-available !important;
   }
 }
 
-/* 内容区不再叠加底部安全区（安全区由 Tab 栏承担） */
+/* 内容区不再叠加底部安全区；略增底部间距，避免最后一排单元被 Tab 挡住 */
 #app.m-app #stage,
 #app.m-app #stage.scroll {
-  padding: 14px 16px 18px;
+  padding: 14px 16px 28px;
 }
 
-/* Tab 栏贴在 Home Indicator 上方，背景延伸进安全区 */
+/* Tab 栏：只保留封顶后的 Home Indicator 间距，背景延伸进安全区 */
 #app.m-app .m-tabbar {
-  padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-top: 6px !important;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+  padding-bottom: calc(6px + var(--safe-bottom, min(34px, env(safe-area-inset-bottom, 0px)))) !important;
   background: var(--surface);
+}
+
+#app.m-app .m-sheet {
+  padding-bottom: calc(16px + var(--safe-bottom, min(34px, env(safe-area-inset-bottom, 0px)))) !important;
 }
 
 /* ---- 字号：统计、路径、单元、Tab 全面加大 ---- */
@@ -1345,6 +1379,25 @@ html, body.m-body {
 </style>
 </head>
 <body class="m-body">
+<script>
+/* 读取真实 safe-area-inset-bottom，并封顶为 34px，写入 --safe-bottom */
+(function () {
+  function capSafeBottom() {
+    var probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:absolute;left:-9999px;top:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px);";
+    (document.body || document.documentElement).appendChild(probe);
+    var raw = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
+    if (probe.parentNode) probe.parentNode.removeChild(probe);
+    var capped = Math.min(Math.max(raw, 0), 34);
+    document.documentElement.style.setProperty("--safe-bottom", capped + "px");
+  }
+  capSafeBottom();
+  window.addEventListener("resize", capSafeBottom);
+  window.addEventListener("orientationchange", function () { setTimeout(capSafeBottom, 50); });
+})();
+</script>
+
 <div id="app" class="m-app">
 
   <!-- 顶部：品牌 + 当前页面 + HUD -->
