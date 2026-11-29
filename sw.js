@@ -1,5 +1,5 @@
 /* EnglishPro Service Worker — PWA for GitHub Pages (relative paths) */
-var VERSION = "ep-pwa-20261129-4";
+var VERSION = "ep-pwa-20261129-5";
 var CORE = [
   "./",
   "./index.html",
@@ -15,12 +15,22 @@ var CORE = [
   "./apple-splash-1179-2556.png",
   "./apple-splash-1284-2778.png",
   "./apple-splash-1290-2796.png",
+  "./apple-splash-1206-2622.png",
   "./apple-splash-750-1334.png",
   "./apple-splash-828-1792.png"
 ];
 
 function isMobilePath(pathname) {
   return /(^|\/)mobile\.html$/.test(pathname);
+}
+
+function isHtmlPath(url) {
+  var p = url.pathname || "";
+  if (/(^|\/)(index|mobile)\.html$/.test(p)) return true;
+  if (url.searchParams && (url.searchParams.has("app"))) return true;
+  /* project Pages root, e.g. /yingmeng/ or /yingmeng */
+  if (p === "/" || /\/$/.test(p)) return true;
+  return false;
 }
 
 self.addEventListener("install", function (e) {
@@ -47,13 +57,13 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
-  /* 只接管同源资源；CDN（OCR 引擎、语言包）走网络 */
   if (url.origin !== location.origin) return;
 
-  if (req.mode === "navigate") {
+  var networkFirst = (req.mode === "navigate") || isHtmlPath(url);
+  if (networkFirst) {
     e.respondWith(
       fetch(req).then(function (r) {
-        if (r && r.ok && r.type === "basic") {
+        if (r && r.ok && (r.type === "basic" || r.type === "cors")) {
           var cp = r.clone();
           caches.open(VERSION).then(function (c) { c.put(req, cp); });
         }

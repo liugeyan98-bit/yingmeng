@@ -21,6 +21,7 @@
 <link rel="apple-touch-startup-image" href="apple-splash-1125-2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
 <link rel="apple-touch-startup-image" href="apple-splash-828-1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
 <link rel="apple-touch-startup-image" href="apple-splash-750-1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" />
+<link rel="apple-touch-startup-image" href="apple-splash-1206-2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)" />
 <style>
 /* =========================================================================
    EnglishPro 3.0 — 视觉 v3「Emerald / 纸感 + 多邻国式圆角与 3D 按钮」
@@ -1191,32 +1192,33 @@ html, body.m-body {
 
 
 
-/* ===== 英梦手机版 PWA 补丁：主屏幕底部空白 + 字号（2026-11-29-4） ===== */
-/* Tab 栏内部的夸大安全区已封顶为 34px。剩下的浅色空隙是因为
-   #app.m-app 同时写了 top/bottom:0 和 height:100svh，固定定位时 height 会
-   覆盖 bottom：100svh 在 iOS 独立 PWA 里偏矮，外壳停在底栏上方，
-   body 背景露出来。这里改为只靠 top+bottom 撑开，并把 Tab 栏固定到屏幕底。 */
+/* ===== 英梦手机版 PWA 补丁：主屏幕底部空白 + 字号（2026-11-29-5） ===== */
+/* 前几版失败原因：100dvh、100svh、-webkit-fill-available，以及 height auto
+   在 iOS 独立 PWA 里往往比真实屏幕矮约 62px（状态栏差值，WebKit 313800）。
+   能对上真实高度的是 100vh / 100lvh。另补 iPhone 17 Pro 启动图 1206x2622。 */
 
 :root {
   --safe-bottom: min(34px, env(safe-area-inset-bottom, 0px));
+  --tabbar-bottom-offset: 0px;
 }
 
 html, body.m-body {
   max-height: none;
-  height: auto;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100lvh;
 }
 
 #app.m-app {
   position: fixed !important;
   top: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
   left: 0 !important;
+  right: 0 !important;
   width: 100% !important;
-  height: auto !important; /* top+bottom stretch; do NOT set 100svh here */
+  height: 100vh !important;
+  height: 100lvh !important;
+  height: var(--app-h, 100lvh) !important;
   max-height: none !important;
-  min-height: 0 !important;
+  bottom: auto !important;
   --fs-body: 18px;
   --fs-sm: 15.5px;
   --fs-xs: 13.5px;
@@ -1229,34 +1231,36 @@ html, body.m-body {
 @media (display-mode: standalone) {
   html, body.m-body {
     max-height: none;
-    height: auto;
-    min-height: 100%;
+    min-height: 100vh;
+    min-height: 100lvh;
   }
   #app.m-app {
     position: fixed !important;
     top: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
     left: 0 !important;
+    right: 0 !important;
     width: 100% !important;
-    height: auto !important;
+    height: 100vh !important;
+    height: 100lvh !important;
+    height: var(--app-h, 100lvh) !important;
     max-height: none !important;
-    min-height: 0 !important;
+    bottom: auto !important;
   }
 }
 
-/* 内容区为固定到底的 Tab 栏留出空间（约 68px 栏身 + 封顶安全区） */
+/* 内容区为底部 Tab 栏留出空间（栏身 + 封顶 34px 安全区） */
 #app.m-app #stage,
 #app.m-app #stage.scroll {
   padding: 14px 16px calc(80px + var(--safe-bottom, min(34px, env(safe-area-inset-bottom, 0px))));
 }
 
-/* 把 Tab 栏钉在屏幕物理底部，底部仅保留封顶后的 Home Indicator 间距 */
+/* Tab 栏钉在外壳底部；背景延伸到屏底；底部只留 Home Indicator（最多 34px） */
 #app.m-app .m-tabbar {
   position: fixed !important;
   left: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
+  bottom: calc(0px - var(--tabbar-bottom-offset, 0px)) !important;
   z-index: 30;
   padding-top: 6px !important;
   padding-left: 2px !important;
@@ -1372,7 +1376,7 @@ html, body.m-body {
 </head>
 <body class="m-body">
 <script>
-/* 读取真实 safe-area-inset-bottom，并封顶为 34px，写入 --safe-bottom */
+/* 视口修补：--safe-bottom 封顶 34px；--app-h 仅在不小于 100vh 时启用；必要时下拉 Tab 栏 */
 (function () {
   function capSafeBottom() {
     var probe = document.createElement("div");
@@ -1383,14 +1387,57 @@ html, body.m-body {
     if (probe.parentNode) probe.parentNode.removeChild(probe);
     var capped = Math.min(Math.max(raw, 0), 34);
     document.documentElement.style.setProperty("--safe-bottom", capped + "px");
+    return capped;
   }
-  function sync() { capSafeBottom(); }
-  sync();
+
+  function measureVh() {
+    var test = document.createElement("div");
+    test.setAttribute("aria-hidden", "true");
+    test.style.cssText = "position:fixed;top:0;left:0;width:1px;visibility:hidden;pointer-events:none;height:100vh;";
+    (document.body || document.documentElement).appendChild(test);
+    var vh = test.offsetHeight || 0;
+    test.style.height = "100lvh";
+    var lvh = test.offsetHeight || 0;
+    if (test.parentNode) test.parentNode.removeChild(test);
+    return Math.max(vh, lvh, 0);
+  }
+
+  function sync() {
+    capSafeBottom();
+    var vv = (window.visualViewport && window.visualViewport.height) || 0;
+    var candidate = Math.max(window.screen.height || 0, window.innerHeight || 0, vv);
+    var vhPx = measureVh();
+    if (candidate >= vhPx && candidate > 0) {
+      document.documentElement.style.setProperty("--app-h", candidate + "px");
+    }
+    var bar = document.querySelector("#app.m-app .m-tabbar") || document.querySelector(".m-tabbar");
+    if (!bar) {
+      document.documentElement.style.setProperty("--tabbar-bottom-offset", "0px");
+      return;
+    }
+    var rect = bar.getBoundingClientRect();
+    var target = Math.max(window.screen.height || 0, vhPx, candidate);
+    var gap = Math.round(target - rect.bottom);
+    /* 允许把栏往下拉进 WebKit 底部管不到的那一条（常见约 62px），
+       图标和文字仍靠 padding-bottom（最多 34px）留在 Home Indicator 之上 */
+    if (gap > 1 && gap <= 96) {
+      document.documentElement.style.setProperty("--tabbar-bottom-offset", gap + "px");
+    } else {
+      document.documentElement.style.setProperty("--tabbar-bottom-offset", "0px");
+    }
+  }
+
+  function run() {
+    sync();
+    setTimeout(sync, 50);
+    setTimeout(sync, 300);
+  }
+  if (document.body) run();
+  else document.addEventListener("DOMContentLoaded", run);
   window.addEventListener("resize", sync);
-  window.addEventListener("orientationchange", function () { setTimeout(sync, 50); });
+  window.addEventListener("orientationchange", function () { setTimeout(sync, 80); });
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", sync);
-    window.visualViewport.addEventListener("scroll", sync);
   }
 })();
 </script>
@@ -77994,7 +78041,7 @@ go("path");
   if (!("serviceWorker" in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+    navigator.serviceWorker.register("sw.js?v=20261129-5").catch(function () {});
   });
 })();
 </script>
