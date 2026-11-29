@@ -1189,6 +1189,159 @@ html, body.m-body {
 .m-body #toast { position: fixed; }
 .m-body #modal { position: fixed; }
 
+
+
+/* ===== 英梦手机版 PWA 补丁：主屏幕底部空白 + 字号（2026-11-29） ===== */
+/* 根因：#app.m-app 的 max-height:100dvh 在 iOS standalone 里往往比实际窗口更矮，
+   Tab 栏因此悬空，下方留出一大块浅色空白。同时手机版把标题/统计/Tab 字号写死得偏小。 */
+
+html, body.m-body {
+  max-height: none;
+  height: 100%;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+}
+
+#app.m-app {
+  max-height: none;
+  height: auto;
+  inset: 0;
+  min-height: 0;
+  --fs-body: 18px;
+  --fs-sm: 15.5px;
+  --fs-xs: 13.5px;
+  --fs-h1: 26px;
+  --fs-h2: 22px;
+  --fs-nav: 16px;
+  --fs-node: 22px;
+}
+
+@media (display-mode: standalone) {
+  html, body.m-body {
+    max-height: none;
+    height: 100%;
+    min-height: 100%;
+    min-height: -webkit-fill-available;
+  }
+  #app.m-app {
+    max-height: none;
+    height: auto;
+    inset: 0;
+    min-height: 0;
+  }
+}
+
+/* 内容区不再叠加底部安全区（安全区由 Tab 栏承担） */
+#app.m-app #stage,
+#app.m-app #stage.scroll {
+  padding: 14px 16px 18px;
+}
+
+/* Tab 栏贴在 Home Indicator 上方，背景延伸进安全区 */
+#app.m-app .m-tabbar {
+  padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--surface);
+}
+
+/* ---- 字号：统计、路径、单元、Tab 全面加大 ---- */
+#app.m-app .m-brand .mark {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+#app.m-app .m-brand .crumb {
+  font-size: 16px;
+}
+#app.m-app .m-head-act .icon-btn {
+  width: 42px;
+  height: 42px;
+  font-size: 18px;
+}
+#app.m-app .m-hud .chip {
+  font-size: 14px;
+  padding: 6px 12px;
+}
+#app.m-app .m-sections {
+  font-size: 14px;
+}
+
+#app.m-app .vt,
+#app.m-app h2.vt {
+  font-size: 25px;
+  line-height: 1.3;
+}
+#app.m-app .vs,
+#app.m-app p.vs {
+  font-size: 16px;
+  line-height: 1.7;
+}
+#app.m-app .pill {
+  font-size: 13.5px;
+  padding: 5px 11px;
+}
+#app.m-app .band-head b {
+  font-size: 19px;
+}
+#app.m-app .unit-head b {
+  font-size: 19px;
+}
+#app.m-app .unit-foot {
+  font-size: 14px;
+}
+#app.m-app .node .ball {
+  width: 66px;
+  height: 66px;
+  font-size: 22px;
+}
+#app.m-app .node.test .ball {
+  width: 76px;
+  height: 76px;
+  font-size: 26px;
+}
+#app.m-app .node .lbl {
+  font-size: 13.5px;
+}
+#app.m-app .league .brow {
+  font-size: 13.5px;
+}
+#app.m-app .league .rank {
+  font-size: 32px;
+}
+
+#app.m-app .m-tabbar button {
+  min-height: 56px;
+  font-size: 13px;
+  gap: 3px;
+}
+#app.m-app .m-tabbar button i {
+  font-size: 22px !important;
+}
+#app.m-app .m-tabbar button span {
+  font-size: 13px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+#app.m-app .m-sheet-grp {
+  font-size: 13px;
+}
+#app.m-app .m-sheet-grid button {
+  font-size: 13px;
+  min-height: 72px;
+}
+#app.m-app .m-sheet-grid button i {
+  font-size: 22px;
+}
+
+#app.m-app .btn {
+  font-size: 16px;
+}
+#app.m-app input,
+#app.m-app textarea,
+#app.m-app select {
+  font-size: 16px !important;
+}
+
 </style>
 </head>
 <body class="m-body">
