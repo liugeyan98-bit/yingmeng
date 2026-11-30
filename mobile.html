@@ -1440,6 +1440,14 @@ html, body.m-body {
     <div class="bs-bar"><i></i></div>
   </div>
 </div>
+<script>
+/* 闪屏兜底：12 秒没进应用就给提示 + 刷新入口（这段不依赖业务 JS） */
+setTimeout(function () {
+  var tip = document.getElementById("bsTip");
+  if (!tip || !document.getElementById("bootSplash")) return;
+  tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
+}, 12000);
+</script>
 <div id="app" class="m-app">
 
   <!-- 顶部：品牌 + 当前页面 + HUD -->
@@ -1548,6 +1556,14 @@ html, body.m-body {
   <div id="toast"></div>
   <div id="modal"><div class="sheet" id="sheet"></div></div>
 </div>
+<script>
+/* 闪屏兜底：12 秒没进应用就给提示 + 刷新入口（这段不依赖业务 JS） */
+setTimeout(function () {
+  var tip = document.getElementById("bsTip");
+  if (!tip || !document.getElementById("bootSplash")) return;
+  tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
+}, 12000);
+</script>
 <script>
 /* 例句包按需异步加载：桌面版与手机版共用同一份 data-ex.js */
 (function () {
@@ -34247,7 +34263,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "ba89a3d702a";
+const APP_BUILD = "b1b99973882";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -80874,11 +80890,13 @@ try {
     var tip = document.getElementById("bsTip");
     if (tip) tip.textContent = "加载有点慢，检查一下网络，或下拉刷新…";
   }, 12000);
-  requestAnimationFrame(function () {
+  function dismiss() {
     clearTimeout(slow);
     el.classList.add("off");
-    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
-  });
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 280);
+  }
+  requestAnimationFrame(dismiss);
+  setTimeout(function () { if (document.getElementById("bootSplash")) dismiss(); }, 400);
 })();
 </script>
 <script>
