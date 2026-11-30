@@ -1,37 +1,10 @@
-/* EnglishPro Service Worker — PWA for GitHub Pages (relative paths) */
-var VERSION = "ep-pwa-20261129-5";
-var CORE = [
-  "./",
-  "./index.html",
-  "./mobile.html",
-  "./data-ex.js",
-  "./manifest.webmanifest",
-  "./manifest-mobile.webmanifest",
-  "./icon-180.png",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-splash-1125-2436.png",
-  "./apple-splash-1170-2532.png",
-  "./apple-splash-1179-2556.png",
-  "./apple-splash-1284-2778.png",
-  "./apple-splash-1290-2796.png",
-  "./apple-splash-1206-2622.png",
-  "./apple-splash-750-1334.png",
-  "./apple-splash-828-1792.png"
+/* EnglishPro Service Worker —— 由 build.js 生成，请勿手改 */
+const VERSION = "ep-653d438b40";
+const CORE = [
+  "./", "./index.html", "./mobile.html", "./data-ex.js",
+  "./manifest.webmanifest", "./manifest-mobile.webmanifest",
+  "./icon-180.png", "./icon-192.png", "./icon-512.png"
 ];
-
-function isMobilePath(pathname) {
-  return /(^|\/)mobile\.html$/.test(pathname);
-}
-
-function isHtmlPath(url) {
-  var p = url.pathname || "";
-  if (/(^|\/)(index|mobile)\.html$/.test(p)) return true;
-  if (url.searchParams && (url.searchParams.has("app"))) return true;
-  /* project Pages root, e.g. /yingmeng/ or /yingmeng */
-  if (p === "/" || /\/$/.test(p)) return true;
-  return false;
-}
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
@@ -53,27 +26,26 @@ self.addEventListener("activate", function (e) {
 });
 
 self.addEventListener("fetch", function (e) {
-  var req = e.request;
+  const req = e.request;
   if (req.method !== "GET") return;
-  var url;
+  let url;
   try { url = new URL(req.url); } catch (err) { return; }
+  /* 只接管同源资源；CDN（OCR 引擎、语言包）走网络 */
   if (url.origin !== location.origin) return;
 
-  var networkFirst = (req.mode === "navigate") || isHtmlPath(url);
-  if (networkFirst) {
+  if (req.mode === "navigate") {
+    /* 按真实路径分别缓存：手机版导航不能覆盖电脑版那份离线副本 */
+    const pageKey = url.pathname;
+    const pageFallback = /\/mobile\.html$/.test(url.pathname) ? "./mobile.html" : "./index.html";
     e.respondWith(
       fetch(req).then(function (r) {
-        if (r && r.ok && (r.type === "basic" || r.type === "cors")) {
-          var cp = r.clone();
-          caches.open(VERSION).then(function (c) { c.put(req, cp); });
-        }
+        const cp = r.clone();
+        caches.open(VERSION).then(function (c) { c.put(pageKey, cp); });
         return r;
       }).catch(function () {
         return caches.match(req).then(function (hit) {
-          if (hit) return hit;
-          var fallback = isMobilePath(url.pathname) ? "./mobile.html" : "./index.html";
-          return caches.match(fallback).then(function (page) {
-            return page || caches.match("./index.html") || caches.match("./mobile.html");
+          return hit || caches.match(pageKey).then(function (h2) {
+            return h2 || caches.match(pageFallback);
           });
         });
       })
@@ -86,7 +58,7 @@ self.addEventListener("fetch", function (e) {
       if (hit) return hit;
       return fetch(req).then(function (r) {
         if (r && r.status === 200 && r.type === "basic") {
-          var cp = r.clone();
+          const cp = r.clone();
           caches.open(VERSION).then(function (c) { c.put(req, cp); });
         }
         return r;
