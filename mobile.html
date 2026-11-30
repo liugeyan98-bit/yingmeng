@@ -986,6 +986,21 @@ html, body { overscroll-behavior-y: contain; }
 }
 @keyframes bsSlide { 0% { transform: translateX(-110%) } 100% { transform: translateX(260%) } }
 
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  #bootSplash { animation: none; }
+  #bootSplash .bs-bar i { animation: none; width: 100%; opacity: .5; }
+  #bootSplash.off { transition: none; }
+}
+/* ---------- 可访问性：键盘焦点可见 ---------- */
+:focus-visible {
+  outline: 2px solid var(--accent, #3b82f6);
+  outline-offset: 2px;
+}
+/* 浅色主题下药丸文字对比度只有 3.21，提深到 4.82（深色主题不变） */
+html[data-theme="light"] .pill,
+html:not([data-theme="dark"]) .pill { color: #5F6B88; }
+
 /* ===== 手机版样式 ===== */
 /* =====================================================================
    手机版专用样式
@@ -1429,6 +1444,20 @@ html, body.m-body {
 }
 @keyframes bsSlide { 0% { transform: translateX(-110%) } 100% { transform: translateX(260%) } }
 
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  #bootSplash { animation: none; }
+  #bootSplash .bs-bar i { animation: none; width: 100%; opacity: .5; }
+  #bootSplash.off { transition: none; }
+}
+/* ---------- 可访问性：键盘焦点可见 ---------- */
+:focus-visible {
+  outline: 2px solid var(--accent, #3b82f6);
+  outline-offset: 2px;
+}
+/* 浅色主题下药丸文字对比度只有 3.21，提深到 4.82（深色主题不变） */
+html[data-theme="light"] .pill,
+html:not([data-theme="dark"]) .pill { color: #5F6B88; }
 </style>
 </head>
 <body class="m-body">
@@ -1438,6 +1467,7 @@ html, body.m-body {
     <div class="bs-name">英梦</div>
     <div class="bs-tip" id="bsTip">正在准备你的词库…</div>
     <div class="bs-bar"><i></i></div>
+    <noscript><div style="margin-top:10px;font-size:13px;color:#fca5a5">需要开启 JavaScript 才能使用英梦</div></noscript>
   </div>
 </div>
 <script>
@@ -34263,7 +34293,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b1b99973882";
+const APP_BUILD = "b0caab9c6b0";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
