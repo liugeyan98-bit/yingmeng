@@ -33842,7 +33842,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b6c188fb3e6";
+const APP_BUILD = "ba52f1e76c8";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -72550,10 +72550,43 @@ const SCAN = {
   busy: false,
   msg: "",
   ocrReady: false,
+  cdn: -1,            /* 已选中的镜像下标；-1 表示还没试过 */
   trans: null,      /* [{en, zh, state}] */
   transBusy: false,
   transMsg: ""
 };
+
+/* ---------- OCR 镜像：国内网络下 jsDelivr 常被挡，准备好备胎 ---------- */
+const OCR_MIRRORS = [
+  {
+    name: "jsDelivr",
+    main: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+    worker: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+    core: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/",
+    lang: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int"
+  },
+  {
+    name: "fastly",
+    main: "https://fastly.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+    worker: "https://fastly.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+    core: "https://fastly.jsdelivr.net/npm/tesseract.js-core@5/",
+    lang: "https://fastly.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int"
+  },
+  {
+    name: "npmmirror",
+    main: "https://registry.npmmirror.com/tesseract.js/5.1.1/files/dist/tesseract.min.js",
+    worker: "https://registry.npmmirror.com/tesseract.js/5.1.1/files/dist/worker.min.js",
+    core: "https://registry.npmmirror.com/tesseract.js-core/5.1.1/files/",
+    lang: "https://tessdata.projectnaptha.com/4.0.0"
+  },
+  {
+    name: "unpkg",
+    main: "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js",
+    worker: "https://unpkg.com/tesseract.js@5/dist/worker.min.js",
+    core: "https://unpkg.com/tesseract.js-core@5/",
+    lang: "https://tessdata.projectnaptha.com/4.0.0"
+  }
+];
 
 /* ---------- 分词与词库对照 ---------- */
 function scanTokens(text) {
@@ -72625,22 +72658,35 @@ function scanPreprocess(file, cb) {
   reader.readAsDataURL(file);
 }
 
-/* ---------- 按需加载 Tesseract.js（CDN） ---------- */
+/* ---------- 按需加载 Tesseract.js（多镜像回退） ---------- */
 function scanLoadOcr(done) {
   if (SCAN.ocrReady && typeof Tesseract !== "undefined") { done(null); return; }
   if (typeof Tesseract !== "undefined") { SCAN.ocrReady = true; done(null); return; }
 
-  const CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-  const s = document.createElement("script");
-  s.src = CDN;
-  s.async = true;
-  s.onload = function () {
-    if (typeof Tesseract === "undefined") { done("引擎已下载但未初始化"); return; }
-    SCAN.ocrReady = true;
-    done(null);
-  };
-  s.onerror = function () { done("引擎下载失败（首次识别需要联网）"); };
-  document.head.appendChild(s);
+  let idx = 0;
+  function tryNext() {
+    if (idx >= OCR_MIRRORS.length) {
+      done("识别引擎下载失败（jsDelivr / fastly / npmmirror / unpkg 都连不上）");
+      return;
+    }
+    const m = OCR_MIRRORS[idx];
+    const s = document.createElement("script");
+    s.src = m.main;
+    s.async = true;
+    s.onload = function () {
+      if (typeof Tesseract === "undefined") { idx++; tryNext(); return; }
+      SCAN.ocrReady = true;
+      SCAN.cdn = idx;
+      done(null);
+    };
+    s.onerror = function () {
+      try { s.remove(); } catch (e) {}
+      idx++;
+      tryNext();
+    };
+    document.head.appendChild(s);
+  }
+  tryNext();
 }
 
 function scanRunOcr(dataUrl, lang, done) {
@@ -72659,26 +72705,50 @@ function scanRunOcr(dataUrl, lang, done) {
   timer = setTimeout(function () {
     finish("识别超时（90 秒）：可能是网络太慢，语言包没下载完");
   }, 90000);
-  try {
-    Tesseract.createWorker(lang, 1, {
-      logger: function (m) {
-        if (m && m.status === "recognizing text" && typeof m.progress === "number") {
-          SCAN.msg = "识别中 " + Math.round(m.progress * 100) + "%";
-          scanProgressOnly();
-        }
-      }
-    }).then(function (w) {
-      worker = w;
-      return w.recognize(dataUrl);
-    }).then(function (res) {
-      const text = (res && res.data && res.data.text) ? res.data.text : "";
-      finish(null, text);
-    }).catch(function (e) {
-      finish((e && e.message) ? e.message : "识别失败");
-    });
-  } catch (e) {
-    finish(e.message || "识别失败");
+
+  const logger = function (m) {
+    if (m && m.status === "recognizing text" && typeof m.progress === "number") {
+      SCAN.msg = "识别中 " + Math.round(m.progress * 100) + "%";
+      scanProgressOnly();
+    }
+  };
+
+  /* 先按默认（自动）路径跑；失败后按镜像显式指定 worker / core / 语言包再试 */
+  const attempts = [null];
+  const order = [];
+  if (SCAN.cdn >= 0) order.push(SCAN.cdn);
+  for (let i = 0; i < OCR_MIRRORS.length; i++) if (i !== SCAN.cdn) order.push(i);
+  order.slice(0, 2).forEach(function (i) {
+    const m = OCR_MIRRORS[i];
+    attempts.push({ workerPath: m.worker, corePath: m.core, langPath: m.lang });
+  });
+
+  function attempt(k) {
+    if (k >= attempts.length) {
+      finish("识别失败：语言包或引擎资源下载不下来，可换网络后重试，或直接粘贴文字");
+      return;
+    }
+    const opt = Object.assign({ logger: logger }, attempts[k] || {});
+    try {
+      Tesseract.createWorker(lang, 1, opt).then(function (w) {
+        worker = w;
+        return w.recognize(dataUrl);
+      }).then(function (res) {
+        const text = (res && res.data && res.data.text) ? res.data.text : "";
+        finish(null, text);
+      }).catch(function (e) {
+        if (settled) return;
+        try { if (worker) worker.terminate(); } catch (err) {}
+        worker = null;
+        SCAN.msg = "换线路重试（" + (k + 1) + "/" + attempts.length + "）…";
+        scanProgressOnly();
+        attempt(k + 1);
+      });
+    } catch (e) {
+      attempt(k + 1);
+    }
   }
+  attempt(0);
 }
 
 /* ---------- 轻量刷新（只更新进度文字，不重绘整页） ---------- */
