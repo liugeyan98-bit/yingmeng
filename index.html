@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -968,10 +968,46 @@ html, body { overscroll-behavior-y: contain; }
   color: var(--text-2); font-size: 13px;
 }
 .sw-update #swUpdGo { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 700; }
+
+/* ---------- 启动闪屏（纯内联，零请求，避免白屏） ---------- */
+#bootSplash {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 0%, #1b2030 0%, #0f1115 60%, #0b0d12 100%);
+  color: #e8eaf0;
+  /* 前 120ms 不显示：万一加载极快（已缓存），用户看不到闪烁 */
+  animation: bsFadeIn .22s ease .12s both;
+}
+@keyframes bsFadeIn { from { opacity: 0 } to { opacity: 1 } }
+#bootSplash.off { animation: none; opacity: 0; transition: opacity .28s ease; pointer-events: none; }
+#bootSplash .bs-card { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#bootSplash .bs-mark img {
+  display: block; width: 84px; height: 84px; border-radius: 22px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
+}
+#bootSplash .bs-name { font-size: 19px; font-weight: 800; letter-spacing: .12em; }
+#bootSplash .bs-tip { font-size: 12.5px; color: #9aa3b5; }
+#bootSplash .bs-bar {
+  width: 132px; height: 3px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 2px;
+}
+#bootSplash .bs-bar i {
+  display: block; width: 42%; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #6aa6ff, #34d399);
+  animation: bsSlide 1.1s ease-in-out infinite;
+}
+@keyframes bsSlide { 0% { transform: translateX(-110%) } 100% { transform: translateX(260%) } }
 </style>
 </head>
 <body>
-<div id="app">
+<div id="bootSplash" role="status" aria-live="polite">
+  <div class="bs-card">
+    <div class="bs-mark"><img src="data:image/png;base64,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" alt="英梦" width="84" height="84"></div>
+    <div class="bs-name">英梦</div>
+    <div class="bs-tip" id="bsTip">正在准备你的词库…</div>
+    <div class="bs-bar"><i></i></div>
+  </div>
+</div><div id="app">
   <aside class="rail">
     <div class="brand">
       <div class="mark">EP</div>
@@ -33752,7 +33788,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b3b73a5389d";
+const APP_BUILD = "ba89a3d702a";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -80371,6 +80407,20 @@ try {
     if (typeof upApplyVocab === "function") upApplyVocab();
   }
 } catch (e) {}
+/* 闪屏：首屏渲染完就淡出（加载失败也兜底提示） */
+(function () {
+  var el = document.getElementById("bootSplash");
+  if (!el) return;
+  var slow = setTimeout(function () {
+    var tip = document.getElementById("bsTip");
+    if (tip) tip.textContent = "加载有点慢，检查一下网络，或下拉刷新…";
+  }, 12000);
+  requestAnimationFrame(function () {
+    clearTimeout(slow);
+    el.classList.add("off");
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
+  });
+})();
 </script>
 <script>
   /* 例句包按需异步加载：首屏只解析词表，例句到达后再补 */
