@@ -2586,6 +2586,118 @@ function importData() {
 
 /* 启动引导在 boot.js（所有视图注册完之后执行） */
 
+/* ---------- 侧栏分组：折叠 + 自动展开当前视图所在组 ---------- */
+(function navGroups() {
+  const nav = document.getElementById("nav");
+  if (!nav || !nav.querySelector(".nav-group")) return;
+  const KEY = "ep.nav.collapsed.v1";
+  let collapsed = {};
+  try { collapsed = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { collapsed = {}; }
+
+  const groups = Array.prototype.slice.call(nav.querySelectorAll(".nav-group"));
+
+  function apply() {
+    groups.forEach(function (g) {
+      const k = g.dataset.g;
+      const n = g.querySelectorAll(".nav-items button").length;
+      const head = g.querySelector(".nav-head");
+      if (head) head.setAttribute("data-count", n);
+      g.classList.toggle("collapsed", !!collapsed[k]);
+    });
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(collapsed)); } catch (e) {}
+  }
+
+  nav.addEventListener("click", function (e) {
+    const head = e.target.closest(".nav-head");
+    if (!head) return;
+    const g = head.closest(".nav-group");
+    const k = g.dataset.g;
+    collapsed[k] = !collapsed[k];
+    save();
+    apply();
+  });
+
+  /* 切到某个视图时，把它所在的组展开（其余保持用户设置） */
+  const origGo = window.go;
+  if (typeof origGo === "function") {
+    window.go = function (v) {
+      const btn = nav.querySelector('button[data-view="' + v + '"]');
+      if (btn) {
+        const g = btn.closest(".nav-group");
+        if (g && collapsed[g.dataset.g]) {
+          collapsed[g.dataset.g] = false;
+          save();
+          apply();
+        }
+      }
+      return origGo.apply(this, arguments);
+    };
+  }
+
+  apply();
+})();
+
+/* ---------- 手机：首页快捷入口 + 「更多」红点 ---------- */
+(function mobileQuick() {
+  if (!document.body.classList.contains("m-body") && !document.getElementById("mMore")) return;
+  const SEEN = "ep.quick.seen.v1";
+  const ITEMS = [
+    { v: "reader", i: "📚", t: "精读", d: "贴文章点词查义", hot: true },
+    { v: "bili", i: "📺", t: "B站精读", d: "贴链接取字幕", hot: true },
+    { v: "media", i: "🎬", t: "音视频", d: "本地转写带时间轴", hot: true },
+    { v: "exam", i: "🧪", t: "AI 出卷", d: "文章变练习题", hot: true }
+  ];
+  function inject() {
+    const stage = document.getElementById("stage");
+    if (!stage) return;
+    const host = document.getElementById("view-path");
+    if (!host || host.querySelector(".m-quick")) return;
+    const box = document.createElement("div");
+    box.className = "m-quick";
+    box.innerHTML = ITEMS.map(function (x) {
+      return '<button data-quick="' + x.v + '" class="' + (x.hot ? "hot" : "") + '"><i>' + x.i + "</i><span><b>" + x.t + "</b><span>" + x.d + "</span></span></button>";
+    }).join("");
+    host.insertBefore(box, host.firstChild);
+    box.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-quick]");
+      if (b) { try { localStorage.setItem(SEEN, "1"); } catch (err) {} refreshDot(); go(b.dataset.quick); }
+    });
+  }
+  function refreshDot() {
+    const more = document.getElementById("mMore");
+    if (!more) return;
+    let seen = false;
+    try { seen = localStorage.getItem(SEEN) === "1"; } catch (e) {}
+    more.classList.toggle("has-new", !seen);
+    if (!more.querySelector(".m-more-dot")) {
+      const d = document.createElement("i");
+      d.className = "m-more-dot";
+      more.appendChild(d);
+    }
+  }
+  /* 用 MutationObserver 兜底：不管 go() 被谁再包一层、视图怎么重绘，缺卡片就补上 */
+  function watch() {
+    const host = document.getElementById("view-path");
+    if (!host) { setTimeout(watch, 400); return; }
+    inject();
+    const obs = new MutationObserver(function () {
+      if (typeof CURRENT !== "undefined" && CURRENT !== "path") return;
+      if (!host.querySelector(".m-quick")) inject();
+    });
+    obs.observe(host, { childList: true });
+  }
+  refreshDot();
+  setTimeout(watch, 700);
+  setInterval(function () {
+    if (typeof CURRENT === "undefined" || CURRENT !== "path") return;
+    const host = document.getElementById("view-path");
+    if (host && !host.querySelector(".m-quick")) inject();
+  }, 1500);
+})();
+
 /* ---------- srs.js ---------- */
 /* =====================================================================
    SRS：FSRS-lite 调度（稳定度 S + 难度 D）+ 每日复习限流
@@ -4364,7 +4476,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "ba4cc61a05a";
+const APP_BUILD = "b5d85c13660";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
