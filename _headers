@@ -1,0 +1,10 @@
+/*?v=*
+  Cache-Control: public, max-age=31536000, immutable
+/app.js*
+  Cache-Control: public, max-age=31536000, immutable
+/data-core.js*
+  Cache-Control: public, max-age=31536000, immutable
+/data-pack.js*
+  Cache-Control: public, max-age=31536000, immutable
+/data-ex.js*
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,5 +1,5 @@
 /* EnglishPro Service Worker —— 由 build.js 生成，请勿手改 */
-const VERSION = "ep-926eef6d17";
+const VERSION = "ep-4088a80836";
 const CORE = [
   "./", "./index.html", "./mobile.html",
   "./manifest.webmanifest", "./manifest-mobile.webmanifest",
@@ -50,11 +50,18 @@ self.addEventListener("fetch", function (e) {
     /* 按真实路径分别缓存：手机版导航不能覆盖电脑版那份离线副本 */
     const pageKey = url.pathname;
     const pageFallback = /\/mobile\.html$/.test(url.pathname) ? "./mobile.html" : "./index.html";
+    /* 有缓存就先给（秒开），同时后台静默更新一份 */
     e.respondWith(
-      fetch(req).then(function (r) {
-        const cp = r.clone();
-        caches.open(VERSION).then(function (c) { c.put(pageKey, cp); });
-        return r;
+      caches.match(pageKey).then(function (hit) {
+        const netUpdate = fetch(req).then(function (r) {
+          const cp = r.clone();
+          caches.open(VERSION).then(function (c) { c.put(pageKey, cp); });
+          return r;
+        }).catch(function () { return null; });
+        if (hit) { e.waitUntil(netUpdate); return hit; }
+        return netUpdate.then(function (r) {
+          return r || caches.match(pageFallback);
+        });
       }).catch(function () {
         return caches.match(req).then(function (hit) {
           return hit || caches.match(pageKey).then(function (h2) {

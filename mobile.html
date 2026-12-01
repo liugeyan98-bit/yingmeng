@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js">
-  <link rel="preload" as="script" href="app.js">
+<link rel="preload" as="script" href="data-core.js?v=b394af5bedf">
+  <link rel="preload" as="script" href="app.js?v=b394af5bedf">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1699,8 +1699,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script src="data-core.js"></script>
-<script src="app.js"></script>
+<script>window.__BUILD="b394af5bedf";</script>
+<script src="data-core.js?v=b394af5bedf"></script>
+<script src="app.js?v=b394af5bedf"></script>
 <script>
 
 </script>
@@ -1843,7 +1844,7 @@ setTimeout(function () {
     if (window.__exLoading) return;
     window.__exLoading = true;
     var s = document.createElement("script");
-    s.src = "data-ex.js";
+    s.src = "data-ex.js?v=" + (window.__BUILD || "");
     s.async = true;
     s.onload = function () {
       if (typeof applyExtraExamples === "function") applyExtraExamples();
@@ -1874,7 +1875,7 @@ setTimeout(function () {
     if (window.__packLoading) return;
     window.__packLoading = true;
     var s = document.createElement("script");
-    s.src = "data-pack.js";
+    s.src = "data-pack.js?v=" + (window.__BUILD || "");
     s.async = true;
     s.onload = function () {
       try { if (typeof __mergePacks === "function") __mergePacks(); } catch (e) {}
