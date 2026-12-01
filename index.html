@@ -1192,6 +1192,19 @@ setTimeout(function () {
   else window.addEventListener("load", kick);
 })();
 </script><script>
+/* 首屏跑完后，让 Service Worker 把大包补进缓存（离线可用，且不抢首屏带宽） */
+(function () {
+  function warm() {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    navigator.serviceWorker.controller.postMessage({
+      type: "WARM",
+      urls: ["app.js", "data-core.js", "data-pack.js", "data-ex.js"]
+    });
+  }
+  var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 2000); };
+  window.addEventListener("load", function () { idle(function () { setTimeout(warm, 4000); }); });
+})();
+</script><script>
 /* PWA：离线缓存 + 版本更新（file:// 下浏览器不允许注册，自动跳过） */
 (function () {
   if (!("serviceWorker" in navigator)) return;

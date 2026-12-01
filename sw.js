@@ -1,5 +1,5 @@
 /* EnglishPro Service Worker —— 由 build.js 生成，请勿手改 */
-const VERSION = "ep-bbaf1ed718";
+const VERSION = "ep-5380bb9361";
 const CORE = [
   "./", "./index.html", "./mobile.html",
   "./manifest.webmanifest", "./manifest-mobile.webmanifest",
@@ -28,6 +28,14 @@ self.addEventListener("activate", function (e) {
 /* 新版本装好后先待命，等用户点「更新」再切：避免老页面配新资源 */
 self.addEventListener("message", function (e) {
   if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
+  /* 页面首屏跑完后，让 SW 在后台把大包补进缓存（不抢首屏带宽，离线仍可用） */
+  if (e.data && e.data.type === "WARM" && e.data.urls && e.data.urls.length) {
+    e.waitUntil(caches.open(VERSION).then(function (c) {
+      return Promise.all(e.data.urls.map(function (u) {
+        return c.add(new Request(u, { cache: "reload" })).catch(function () {});
+      }));
+    }));
+  }
 });
 
 self.addEventListener("fetch", function (e) {
