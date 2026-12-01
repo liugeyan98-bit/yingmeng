@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bc037abcd87";
+const APP_BUILD = "bfae61145b8";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -48396,11 +48396,13 @@ const ASRL = {
 };
 
 const ASRL_LIB_URLS = [
+  "./asr/transformers.min.js",     /* 同源：国内不翻墙也能加载 */
+  "https://registry.npmmirror.com/@huggingface/transformers/-/transformers-4.3.2.tgz",  /* 占位，实际走下面 CDN */
   "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js",
   "https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.min.js",
   "https://fastly.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js"
 ];
-const ASRL_HOSTS = ["https://huggingface.co", "https://hf-mirror.com"];
+const ASRL_HOSTS = ["https://hf-mirror.com", "https://huggingface.co"];   /* 国内优先走镜像 */
 const ASRL_MODEL_L1 = "Xenova/whisper-tiny.en";
 const ASRL_MODEL_L2 = "onnx-community/wav2vec2-ljspeech-gruut-ONNX";
 const ASRL_SIZES = { l1: 41, l2: 90 };
@@ -48442,7 +48444,20 @@ function asrlLoadLib() {
       if (i >= ASRL_LIB_URLS.length) return Promise.reject(new Error("推理库加载失败（CDN 都不通）"));
       const url = ASRL_LIB_URLS[i++];
       return import(url).then(function (mod) {
-        try { mod.env.allowLocalModels = false; mod.env.useBrowserCache = true; } catch (e) {}
+        try {
+          /* 模型优先同源 ./asr/model/（随站点发布，国内不翻墙也能用）；
+             拿不到再回落到 hf-mirror / huggingface。 */
+          mod.env.allowLocalModels = true;
+          mod.env.localModelPath = new URL("./asr/model/", location.href).href;
+          mod.env.useBrowserCache = true;
+          mod.env.remoteHost = ASRL_HOSTS[0];
+        } catch (e) {}
+        try {
+          /* ORT 的 wasm 也从同源拿：jsDelivr 在国内不通 */
+          if (mod.env && mod.env.backends && mod.env.backends.onnx && mod.env.backends.onnx.wasm) {
+            mod.env.backends.onnx.wasm.wasmPaths = new URL("./asr/", location.href).href;
+          }
+        } catch (e) {}
         ASRL.lib = mod;
         return mod;
       }).catch(tryNext);
@@ -48478,7 +48493,7 @@ function asrlLoadASR(onTick) {
   ASRL.err.l1 = "";
   if (ASRL.ph) asrlFree("l2");        /* 先腾内存，iPhone 上很关键 */
   ASRL.asrLoading = asrlLoadLib().then(function (mod) {
-    ASRL.host = ASRL.host || "https://huggingface.co";
+    ASRL.host = ASRL.host || ASRL_HOSTS[0];
     return mod.pipeline("automatic-speech-recognition", ASRL_MODEL_L1, {
       dtype: "q8",
       progress_callback: asrlTracker("l1", onTick)
