@@ -1502,7 +1502,7 @@ const VIEW_META = {
   path: "学习路径", dash: "总览", cards: "单词卡", quiz: "词汇测验", spell: "拼写",
   listen: "听力", grammar: "语法", collo: "搭配", ielts: "雅思 9 分",
   output: "输出训练", shop: "商店", vocab: "生词本", settings: "设置", review: "复盘", mock: "整卷模考", writing: "写作批改", reading: "阅读", dialogue: "听力对话", wordlist: "考试词表", speech: "口语测评",
-  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", bili: "B站精读", exam: "AI 出卷", ai: "AI 对练"
+  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", bili: "B站精读", exam: "AI 出卷", media: "音视频精读", ai: "AI 对练"
 };
 const VIEW_ORDER = ["path", "dash", "review", "cards", "quiz", "spell", "listen", "reading", "scan", "dialogue", "speech", "grammar", "collo", "ielts", "mock", "writing"];
 const KEY_VIEWS = ["path", "dash", "cards", "quiz", "spell", "listen", "grammar", "collo", "ielts"];
@@ -4364,7 +4364,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b8a40d19872";
+const APP_BUILD = "ba4cc61a05a";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -44315,6 +44315,305 @@ function examBind() {
       VIEWS.exam();
     });
   });
+}
+
+/* ---------- media.js ---------- */
+/* =====================================================================
+   音视频精读：本地选文件 → 本地转写（whisper-tiny）→ 带时间轴的字幕精读
+   ・音频：直接解码
+   ・视频：实时抓音轨（需要完整播放一遍）
+   ・转写全在本地跑，不上传
+   ===================================================================== */
+
+const MEDIA = {
+  file: null,
+  url: "",
+  kind: "",          /* audio | video */
+  pcm: null,
+  secs: 0,
+  subs: [],          /* [{t0,t1,en,cn}] */
+  busy: false,
+  stage: "",
+  progress: 0,
+  msg: "",
+  sel: -1,
+  word: "",
+  player: null
+};
+
+const MEDIA_SR = 16000;
+
+function mediaResample(buffer) {
+  const target = Math.ceil(buffer.duration * MEDIA_SR);
+  const off = new OfflineAudioContext(1, target, MEDIA_SR);
+  const src = off.createBufferSource();
+  src.buffer = buffer;
+  src.connect(off.destination);
+  src.start(0);
+  return off.startRendering().then(function (rendered) {
+    return rendered.getChannelData(0);
+  });
+}
+
+function mediaDecodeFile(file, onStage) {
+  onStage("读取文件…");
+  return file.arrayBuffer().then(function (buf) {
+    onStage("解码音频…");
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    return new Promise(function (res, rej) {
+      ctx.decodeAudioData(buf.slice(0), res, function () { rej(new Error("这个格式解不开（换 mp3/m4a/wav 试试）")); });
+    }).then(function (audioBuf) {
+      ctx.close && ctx.close();
+      onStage("重采样到 16k…");
+      return mediaResample(audioBuf);
+    });
+  });
+}
+
+/* 视频：播放并实时抓音轨（MediaRecorder → webm → 解码） */
+function mediaCaptureFromVideo(file, videoEl, onStage) {
+  return new Promise(function (resolve, reject) {
+    const stream = (videoEl.captureStream || videoEl.mozCaptureStream) ? videoEl.captureStream() : null;
+    if (!stream || !stream.getAudioTracks().length) { reject(new Error("这个视频抓不到音轨")); return; }
+    const audioStream = new MediaStream(stream.getAudioTracks());
+    const rec = new MediaRecorder(audioStream);
+    const parts = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = function () {
+      onStage("解码抓到的音轨…");
+      const blob = new Blob(parts, { type: parts[0] ? parts[0].type : "audio/webm" });
+      mediaDecodeFile(new File([blob], "cap.webm", { type: blob.type }), onStage).then(resolve).catch(reject);
+    };
+    rec.start();
+    const dur = videoEl.duration || 0;
+    videoEl.currentTime = 0;
+    videoEl.muted = false;
+    videoEl.volume = 0.001;
+    videoEl.play().catch(function () {});
+    const tick = setInterval(function () {
+      if (dur > 0) {
+        MEDIA.progress = Math.min(99, Math.round((videoEl.currentTime / dur) * 100));
+        onStage("抓取音轨 " + MEDIA.progress + "%（需要完整播放一遍）");
+        VIEWS.media();
+      }
+    }, 700);
+    videoEl.onended = function () {
+      clearInterval(tick);
+      try { rec.stop(); } catch (e) { reject(e); }
+    };
+    setTimeout(function () {
+      if (rec.state !== "inactive") {
+        clearInterval(tick);
+        try { rec.stop(); } catch (e) {}
+      }
+    }, (dur > 0 ? dur + 15 : 600) * 1000);
+  });
+}
+
+function mediaTranscribe(pcm, onStage) {
+  onStage("准备语音模型（首次约 41MB，本地缓存后不再下载）…");
+  return asrlLoadASR(function (t) {
+    if (t && t.progress != null) { MEDIA.progress = Math.round(t.progress * 100); VIEWS.media(); }
+  }).then(function (pipe) {
+    onStage("转写中…");
+    return pipe(pcm, { return_timestamps: "word", chunk_length_s: 30, stride_length_s: 5 });
+  });
+}
+
+/* 词级时间戳 → 句子 */
+function mediaToSentences(res) {
+  const chunks = (res && res.chunks) || [];
+  if (!chunks.length) {
+    const t = (res && res.text) || "";
+    return t ? [{ t0: 0, t1: MEDIA.secs, en: t.trim(), cn: "" }] : [];
+  }
+  const out = [];
+  let cur = null;
+  chunks.forEach(function (c, i) {
+    const ts = c.timestamp || [0, 0];
+    const txt = String(c.text || "").trim();
+    if (!txt) return;
+    const start = ts[0] == null ? (cur ? cur.t1 : 0) : ts[0];
+    if (!cur) { cur = { t0: start, t1: start, en: txt }; return; }
+    cur.en += (cur.en.endsWith(" ") ? "" : " ") + txt;
+    cur.t1 = ts[1] == null ? start : ts[1];
+    const gapNext = chunks[i + 1] && chunks[i + 1].timestamp && chunks[i + 1].timestamp[0] != null
+      ? chunks[i + 1].timestamp[0] - (ts[1] == null ? start : ts[1]) : 0;
+    const ends = /[.!?…]$/.test(txt);
+    if (ends || gapNext > 0.8) { out.push(cur); cur = null; }
+  });
+  if (cur) out.push(cur);
+  return out.map(function (s) {
+    return { t0: Math.max(0, s.t0), t1: Math.max(s.t0 + 0.4, s.t1), en: s.en.replace(/\s+/g, " ").trim(), cn: "" };
+  });
+}
+
+function mediaFmt(t) {
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+VIEWS.media = function () {
+  const root = document.getElementById("view-media");
+  if (!root) return;
+  const busy = MEDIA.busy;
+  let html = '<div class="card"><div class="band-head"><b>音视频精读</b><span class="pill">本地转写 · 不上传</span></div>' +
+    '<div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">' +
+      '<input id="mediaFile" type="file" accept="audio/*,video/*" style="font-size:13px">' +
+      '<div style="font-size:12.5px;color:var(--text-3);line-height:1.7">' +
+        "音频（mp3/m4a/wav）直接解码；视频（mp4）需要完整播放一遍来抓音轨。转写在本机跑，不会上传到任何服务器。" +
+      "</div>" +
+      (busy ? '<div style="font-size:13px"><b>' + esc(MEDIA.stage || "处理中…") + "</b>" +
+        '<div style="height:6px;border-radius:99px;background:var(--line);margin-top:8px;overflow:hidden">' +
+        '<i style="display:block;height:100%;width:' + (MEDIA.progress || 0) + '%;background:var(--accent)"></i>' +
+        "</div></div>" : "") +
+      (MEDIA.msg ? '<div style="font-size:12.5px;color:var(--text-3)">' + esc(MEDIA.msg) + "</div>" : "") +
+      (MEDIA.subs.length ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost" id="mediaToReader">全部转精读</button>' +
+        '<button class="btn ghost" id="mediaClear">清空</button></div>' : "") +
+    "</div></div>";
+
+  if (MEDIA.url) {
+    html += '<div class="card" style="margin-top:12px;padding:0;overflow:hidden">' +
+      (MEDIA.kind === "video"
+        ? '<video id="mediaPlayer" src="' + MEDIA.url + '" controls playsinline style="width:100%;display:block;max-height:46vh;background:#000"></video>'
+        : '<audio id="mediaPlayer" src="' + MEDIA.url + '" controls style="width:100%;display:block;margin:12px"></audio>') +
+      "</div>";
+  }
+
+  if (MEDIA.subs.length) {
+    html += '<div class="card" style="margin-top:12px"><div class="band-head"><b>字幕</b><span class="pill">' + MEDIA.subs.length + " 句</span></div><div id=\"mediaBody\">";
+    MEDIA.subs.forEach(function (s, i) {
+      html += '<div class="rd-sent" data-i="' + i + '">' +
+        '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + mediaFmt(s.t0) + "</span>" + biliLineHtml(s.en, i) + "</div>" +
+        (s.cn ? '<div class="rd-cn">' + esc(s.cn) + "</div>" : "") +
+        '<div class="rd-ops">' +
+          '<button class="rd-fav" data-i="' + i + '" title="收藏">★</button>' +
+          '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
+          '<button class="rd-tr" data-i="' + i + '" title="整句翻译">译</button>' +
+        "</div>" +
+        (MEDIA.sel === i && MEDIA.word ? readerWordCard(MEDIA.word) : "") +
+        "</div>";
+    });
+    html += "</div></div>";
+  }
+
+  root.innerHTML = html;
+  mediaBind();
+};
+
+function mediaBind() {
+  const inp = document.getElementById("mediaFile");
+  if (inp) inp.addEventListener("change", function () {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    MEDIA.file = f;
+    MEDIA.kind = /^video\//.test(f.type) ? "video" : "audio";
+    if (MEDIA.url) { try { URL.revokeObjectURL(MEDIA.url); } catch (e) {} }
+    MEDIA.url = URL.createObjectURL(f);
+    MEDIA.subs = []; MEDIA.msg = ""; MEDIA.progress = 0;
+    MEDIA.busy = true; MEDIA.stage = "准备中…";
+    VIEWS.media();
+    setTimeout(function () { mediaStart(); }, 300);
+  });
+
+  const toR = document.getElementById("mediaToReader");
+  if (toR) toR.addEventListener("click", function () {
+    if (!MEDIA.subs.length) return;
+    READER.raw = MEDIA.subs.map(function (s) { return s.en; }).join(" ");
+    READER.sentences = MEDIA.subs.map(function (s) { return { en: s.en, cn: s.cn || readerCn(s.en), fav: false }; });
+    READER.msg = "已从音视频导入 " + READER.sentences.length + " 句";
+    go("reader");
+  });
+  const cl = document.getElementById("mediaClear");
+  if (cl) cl.addEventListener("click", function () {
+    if (MEDIA.url) { try { URL.revokeObjectURL(MEDIA.url); } catch (e) {} }
+    MEDIA.url = ""; MEDIA.subs = []; MEDIA.msg = ""; MEDIA.busy = false; MEDIA.sel = -1; MEDIA.word = "";
+    VIEWS.media();
+  });
+
+  const body = document.getElementById("mediaBody");
+  if (body) body.addEventListener("click", function (e) {
+    const ws = e.target.closest(".rd-w");
+    if (ws) { MEDIA.sel = +ws.dataset.i; MEDIA.word = ws.dataset.w; VIEWS.media(); return; }
+    const say = e.target.closest(".rd-say");
+    if (say) { const s = MEDIA.subs[+say.dataset.i]; if (s && typeof speak === "function") speak(s.en); return; }
+    const fav = e.target.closest(".rd-fav");
+    if (fav) {
+      const s = MEDIA.subs[+fav.dataset.i];
+      if (!s) return;
+      readerLoadList();
+      const exists = READER.list.some(function (x) { return x.en === s.en; });
+      if (exists) READER.list = READER.list.filter(function (x) { return x.en !== s.en; });
+      else READER.list.push({ en: s.en, cn: s.cn || "", t: Date.now(), from: "media" });
+      readerSaveList();
+      if (typeof toast === "function") toast(exists ? "已取消收藏" : "已收藏", "ok");
+      return;
+    }
+    const tr = e.target.closest(".rd-tr");
+    if (tr) {
+      const s = MEDIA.subs[+tr.dataset.i];
+      if (!s) return;
+      if (typeof aiActiveEngine !== "function" || aiActiveEngine() === "script") {
+        if (typeof toast === "function") toast("整句翻译需要在设置里填 AI 通行证", "bad");
+        return;
+      }
+      s.cn = "翻译中…"; VIEWS.media();
+      aiChat([
+        { role: "system", content: "把英文字幕译成自然的简体中文，只输出译文。" },
+        { role: "user", content: s.en }
+      ], null, { maxTokens: 200, timeout: 30000 }).then(function (t) {
+        s.cn = String(t || "").trim() || readerCn(s.en);
+        VIEWS.media();
+      }).catch(function () { s.cn = readerCn(s.en); VIEWS.media(); });
+      return;
+    }
+    /* 点句子 → 跳到对应时间（本地媒体可精确 seek） */
+    const row = e.target.closest(".rd-sent");
+    if (row && !e.target.closest("button") && !e.target.closest(".rd-card")) {
+      const i = +row.dataset.i;
+      const s = MEDIA.subs[i];
+      const pl = document.getElementById("mediaPlayer");
+      if (s && pl) { try { pl.currentTime = s.t0; pl.play(); } catch (err) {} }
+    }
+  });
+}
+
+function mediaStart() {
+  const file = MEDIA.file;
+  if (!file) return;
+  const step = function (s) { MEDIA.stage = s; VIEWS.media(); };
+  const done = function (pcm) {
+    MEDIA.pcm = pcm;
+    MEDIA.secs = pcm.length / MEDIA_SR;
+    mediaTranscribe(pcm, step).then(function (res) {
+      MEDIA.subs = mediaToSentences(res);
+      MEDIA.busy = false;
+      MEDIA.stage = "";
+      MEDIA.progress = 100;
+      MEDIA.msg = MEDIA.subs.length
+        ? "转写完成：" + MEDIA.subs.length + " 句 / " + Math.round(MEDIA.secs) + " 秒"
+        : "没识别到语音（换一段有人声的素材）";
+      VIEWS.media();
+    }).catch(function (e) {
+      MEDIA.busy = false;
+      MEDIA.msg = "转写失败：" + ((e && e.message) || e);
+      VIEWS.media();
+    });
+  };
+  const fail = function (e) {
+    MEDIA.busy = false;
+    MEDIA.msg = "处理失败：" + ((e && e.message) || e);
+    VIEWS.media();
+  };
+
+  if (MEDIA.kind === "video") {
+    const videoEl = document.getElementById("mediaPlayer");
+    if (!videoEl) { setTimeout(function () { mediaStart(); }, 400); return; }
+    mediaCaptureFromVideo(file, videoEl, step).then(done).catch(fail);
+  } else {
+    mediaDecodeFile(file, step).then(done).catch(fail);
+  }
 }
 
 /* ---------- scan-trans.js ---------- */
