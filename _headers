@@ -8,3 +8,5 @@
   Cache-Control: public, max-age=31536000, immutable
 /data-ex.js*
   Cache-Control: public, max-age=31536000, immutable
+/ocr/*
+  Cache-Control: public, max-age=31536000, immutable

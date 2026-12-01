@@ -880,28 +880,8 @@ const ALL_WORDS = (function () {
       if (v) w.p = v;
     });
   }
-  /* 用 Tatoeba 真实语料补例句（原本没有例句的词） */
-  if (typeof EX_WORDS !== "undefined" && EX_WORDS.length) {
-    const exMap = new Map(EX_WORDS);
-    merged.forEach(function (w) {
-      if (w.ex) return;
-      const s = exMap.get(w.w.toLowerCase());
-      if (!s) return;
-      w.ex = s;
-      w.exCn = "";           /* 语料库没有对应中文，界面按「暂无译文」显示 */
-      w.exSrc = "tatoeba";
-    });
-  }
-
-  /* Tatoeba 英中句对：给已有例句补中文译文 */
-  if (typeof EX_CN_PAIRS !== "undefined" && EX_CN_PAIRS.length) {
-    const cnMap = new Map(EX_CN_PAIRS);
-    merged.forEach(function (w) {
-      if (!w.ex || w.exCn) return;
-      const cn = cnMap.get(w.ex.trim());
-      if (cn) w.exCn = cn;
-    });
-  }
+  /* 例句语料（EX_WORDS / EX_CN_PAIRS）可能在异步包里，用可重复调用的函数补 */
+  applyTatoebaExamples(merged);
 
   /* 标记占位释义（八部词典都查不到的词），练习时跳过，避免学「暂无释义」 */
   merged.forEach(function (w) {
@@ -920,6 +900,33 @@ const ALL_WORDS = (function () {
 })();
 
 /* 例句补充：ex-ag-cn.js 补基础词的中文译文，ex-batch-N.js 补扩展词的例句 + 译文 */
+/* 用 Tatoeba 语料补例句 / 补中文：可重复调用，只填空位，不会覆盖已有数据 */
+function applyTatoebaExamples(list) {
+  const arr = list || (typeof ALL_WORDS !== "undefined" ? ALL_WORDS : []);
+  if (!arr || !arr.length) return 0;
+  let n = 0;
+  if (typeof EX_WORDS !== "undefined" && EX_WORDS.length) {
+    const exMap = new Map(EX_WORDS);
+    arr.forEach(function (w) {
+      if (w.ex) return;
+      const s = exMap.get(String(w.w || "").toLowerCase());
+      if (!s) return;
+      w.ex = s;
+      w.exCn = "";
+      w.exSrc = "tatoeba";
+      n++;
+    });
+  }
+  if (typeof EX_CN_PAIRS !== "undefined" && EX_CN_PAIRS.length) {
+    const cnMap = new Map(EX_CN_PAIRS);
+    arr.forEach(function (w) {
+      if (!w.ex || w.exCn) return;
+      const cn = cnMap.get(String(w.ex).trim());
+      if (cn) { w.exCn = cn; n++; }
+    });
+  }
+  return n;
+}
 function applyExtraExamples() {
   if (typeof EX_BATCHES === "undefined" && typeof EX_BATCH_1 === "undefined") return;
   const bag = {};
@@ -939,6 +946,11 @@ function applyExtraExamples() {
     if (!rec) return;
     if (rec.ex && !w.ex) w.ex = rec.ex;
     if (rec.exCn && !w.exCn) w.exCn = rec.exCn;
+  });
+  /* 例句语料包（data-ex2 / data-ex-cn）到达后一并补上 */
+  applyTatoebaExamples(ALL_WORDS);
+  ALL_WORDS.forEach(function (w) {
+    if (!w.noGloss && /暂无|均无条目/.test(String(w.cn || ""))) w.noGloss = true;
   });
 }
 applyExtraExamples();
@@ -4476,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bfc0232b3c2";
+const APP_BUILD = "bc037abcd87";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -43305,6 +43317,19 @@ function scanLoadOcr(done) {
   if (SCAN.ocrReady && typeof Tesseract !== "undefined") { done(null); return; }
   if (typeof Tesseract !== "undefined") { SCAN.ocrReady = true; done(null); return; }
 
+  /* 优先用同源的 ./ocr/：国内不翻墙也能用（镜像源在国内可达） */
+  const local = document.createElement("script");
+  local.src = "./ocr/tesseract.min.js";
+  local.async = true;
+  local.onload = function () {
+    if (typeof Tesseract !== "undefined") { SCAN.ocrReady = true; SCAN.cdn = -2; done(null); return; }
+    runMirrors();
+  };
+  local.onerror = function () { try { local.remove(); } catch (e) {} runMirrors(); };
+  document.head.appendChild(local);
+  return;
+
+  function runMirrors() {
   let idx = 0;
   function tryNext() {
     if (idx >= OCR_MIRRORS.length) {
@@ -43329,6 +43354,7 @@ function scanLoadOcr(done) {
     document.head.appendChild(s);
   }
   tryNext();
+  }
 }
 
 function scanRunOcr(dataUrl, lang, done) {
@@ -43356,7 +43382,8 @@ function scanRunOcr(dataUrl, lang, done) {
   };
 
   /* 先按默认（自动）路径跑；失败后按镜像显式指定 worker / core / 语言包再试 */
-  const attempts = [null];
+  const LOCAL_OCR = { workerPath: "./ocr/worker.min.js", corePath: "./ocr/", langPath: "./ocr/" };
+  const attempts = [LOCAL_OCR];
   const order = [];
   if (SCAN.cdn >= 0) order.push(SCAN.cdn);
   for (let i = 0; i < OCR_MIRRORS.length; i++) if (i !== SCAN.cdn) order.push(i);
