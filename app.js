@@ -1502,7 +1502,7 @@ const VIEW_META = {
   path: "学习路径", dash: "总览", cards: "单词卡", quiz: "词汇测验", spell: "拼写",
   listen: "听力", grammar: "语法", collo: "搭配", ielts: "雅思 9 分",
   output: "输出训练", shop: "商店", vocab: "生词本", settings: "设置", review: "复盘", mock: "整卷模考", writing: "写作批改", reading: "阅读", dialogue: "听力对话", wordlist: "考试词表", speech: "口语测评",
-  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", ai: "AI 对练"
+  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", bili: "B站精读", exam: "AI 出卷", ai: "AI 对练"
 };
 const VIEW_ORDER = ["path", "dash", "review", "cards", "quiz", "spell", "listen", "reading", "scan", "dialogue", "speech", "grammar", "collo", "ielts", "mock", "writing"];
 const KEY_VIEWS = ["path", "dash", "cards", "quiz", "spell", "listen", "grammar", "collo", "ielts"];
@@ -4364,7 +4364,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bc59af06f24";
+const APP_BUILD = "b8a40d19872";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -43813,6 +43813,508 @@ function readerCn(en) {
     }
   } catch (e) {}
   return "";
+}
+
+/* ---------- bili.js ---------- */
+/* =====================================================================
+   B站视频精读：贴 BV 链接 → 抓字幕 → 逐句精读（点词、收藏、翻译、朗读）
+   说明：字幕来自 B 站公开接口；浏览器跨域受限，走公共 CORS 代理兜底
+   ===================================================================== */
+
+const BILI = {
+  input: "",
+  bvid: "",
+  title: "",
+  subs: [],        /* [{from, to, content}] */
+  busy: false,
+  msg: "",
+  sel: -1,
+  word: "",
+  usingProxy: ""
+};
+
+const BILI_PROXIES = [
+  function (u) { return u; },
+  function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
+  function (u) { return "https://corsproxy.io/?url=" + encodeURIComponent(u); },
+  function (u) { return "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u); }
+];
+
+function biliParseId(s) {
+  const t = String(s || "").trim();
+  let m = t.match(/(BV[0-9A-Za-z]{10})/);
+  if (m) return { bvid: m[1] };
+  m = t.match(/av(\d+)/i);
+  if (m) return { aid: m[1] };
+  if (/^BV[0-9A-Za-z]{10}$/.test(t)) return { bvid: t };
+  return null;
+}
+
+/* 依次尝试直连 + 3 个代理，返回第一份可用 JSON */
+function biliFetchJson(url, done, idx) {
+  const i = idx || 0;
+  if (i >= BILI_PROXIES.length) { done("抓取失败：直连和 3 个代理都没通", null); return; }
+  const finalUrl = BILI_PROXIES[i](url);
+  const ctl = new AbortController();
+  const timer = setTimeout(function () { ctl.abort(); }, 9000);
+  fetch(finalUrl, { signal: ctl.signal, credentials: "omit" })
+    .then(function (r) { return r.text(); })
+    .then(function (txt) {
+      clearTimeout(timer);
+      let j = null;
+      try { j = JSON.parse(txt.replace(/^[^{[]*/, "")); } catch (e) {}
+      if (j && (j.code === 0 || j.code === undefined)) {
+        BILI.usingProxy = i === 0 ? "直连" : "代理" + i;
+        done(null, j);
+      } else {
+        biliFetchJson(url, done, i + 1);
+      }
+    })
+    .catch(function () { clearTimeout(timer); biliFetchJson(url, done, i + 1); });
+}
+
+function biliLoad(url) {
+  const id = biliParseId(url);
+  if (!id) { BILI.msg = "没认出视频号：贴完整的 B 站链接或 BV 号"; VIEWS.bili(); return; }
+  BILI.busy = true;
+  BILI.msg = "正在取视频信息…";
+  VIEWS.bili();
+
+  const viewUrl = id.bvid
+    ? "https://api.bilibili.com/x/web-interface/view?bvid=" + id.bvid
+    : "https://api.bilibili.com/x/web-interface/view?aid=" + id.aid;
+  biliFetchJson(viewUrl, function (err, j) {
+    if (err || !j || !j.data) {
+      BILI.busy = false;
+      BILI.msg = "取不到视频信息（可能被风控或代理不可用）。可以手动把字幕文字贴到「精读」里。";
+      VIEWS.bili();
+      return;
+    }
+    const d = j.data;
+    BILI.bvid = d.bvid || "";
+    BILI.title = d.title || "";
+    const cid = (d.pages && d.pages[0] && d.pages[0].cid) || d.cid;
+    const subUrl = "https://api.bilibili.com/x/player/v2?bvid=" + BILI.bvid + "&cid=" + cid;
+    BILI.msg = "正在取字幕…";
+    VIEWS.bili();
+    biliFetchJson(subUrl, function (e2, j2) {
+      BILI.busy = false;
+      const list = (j2 && j2.data && j2.data.subtitle && j2.data.subtitle.subtitles) || [];
+      if (!list.length) {
+        BILI.msg = "这个视频没有公开字幕（B 站很多视频要登录才给字幕）。可以改用「精读」粘贴字幕文字。";
+        VIEWS.bili();
+        return;
+      }
+      const first = list[0];
+      const raw = first.subtitle_url || "";
+      const su = raw.indexOf("//") === 0 ? "https:" + raw : raw;
+      biliFetchJson(su, function (e3, j3) {
+        BILI.busy = false;
+        const body = (j3 && j3.body) || [];
+        if (!body.length) {
+          BILI.msg = "字幕是空的，换一个视频试试。";
+          VIEWS.bili();
+          return;
+        }
+        BILI.subs = body.map(function (x) {
+          return { from: x.from || 0, to: x.to || 0, content: String(x.content || "").trim() };
+        }).filter(function (x) { return x.content; });
+        BILI.msg = "已取到 " + BILI.subs.length + " 句字幕（" + BILI.usingProxy + "）";
+        VIEWS.bili();
+      });
+    });
+  });
+}
+
+function biliTime(t) {
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+function biliLineHtml(text, idx) {
+  const toks = String(text).split(/(\s+)/);
+  let out = "";
+  toks.forEach(function (t) {
+    if (!t) return;
+    if (/^\s+$/.test(t)) { out += t; return; }
+    const m = t.match(/^([^\w']*)([\w'’\-]+)([^\w']*)$/);
+    if (!m) { out += esc(t); return; }
+    out += esc(m[1]) + '<span class="rd-w" data-i="' + idx + '" data-w="' + esc(m[2].toLowerCase().replace(/[’']/g, "'")) + '">' + esc(m[2]) + "</span>" + esc(m[3]);
+  });
+  return out;
+}
+
+VIEWS.bili = function () {
+  const root = document.getElementById("view-bili");
+  if (!root) return;
+  let html = '<div class="card"><div class="band-head"><b>B站精读</b><span class="pill">贴链接取字幕 · 点词查义</span></div>' +
+    '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">' +
+      '<input id="biliUrl" placeholder="粘贴 B 站链接或 BV 号，例如 https://www.bilibili.com/video/BV1xx411c7mD" value="' + esc(BILI.input) + '" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:13.5px">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<button class="btn primary" id="biliGo"' + (BILI.busy ? " disabled" : "") + ">" + (BILI.busy ? "抓取中…" : "取字幕") + "</button>" +
+        '<button class="btn ghost" id="biliToReader">字幕转精读</button>' +
+        '<button class="btn ghost" id="biliClear">清空</button>' +
+      "</div>" +
+      (BILI.msg ? '<div style="font-size:12.5px;color:var(--text-3)">' + esc(BILI.msg) + "</div>" : "") +
+    "</div></div>";
+
+  if (BILI.bvid) {
+    html += '<div class="card" style="margin-top:12px;padding:0;overflow:hidden">' +
+      '<div style="position:relative;padding-bottom:56.25%;height:0">' +
+        '<iframe src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(BILI.bvid) + '&page=1&high_quality=1&danmaku=0" ' +
+          'style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen scrolling="no" referrerpolicy="no-referrer"></iframe>' +
+      "</div></div>";
+    if (BILI.title) html += '<div class="card" style="margin-top:10px;font-size:13.5px;color:var(--text-2)">' + esc(BILI.title) + "</div>";
+  }
+
+  if (BILI.subs.length) {
+    html += '<div class="card" style="margin-top:12px"><div id="biliBody">';
+    BILI.subs.forEach(function (s, i) {
+      html += '<div class="rd-sent" data-i="' + i + '">' +
+        '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + biliLineHtml(s.content, i) + "</div>" +
+        '<div class="rd-ops">' +
+          '<button class="rd-fav" data-i="' + i + '" title="收藏这句">★</button>' +
+          '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
+          '<button class="rd-tr" data-i="' + i + '" title="整句翻译（需 AI 通行证）">译</button>' +
+        "</div>" +
+        (BILI.sel === i && BILI.word ? readerWordCard(BILI.word) : "") +
+        "</div>";
+    });
+    html += "</div></div>";
+  } else if (!BILI.busy) {
+    html += '<div class="card" style="margin-top:12px;color:var(--text-3);font-size:13.5px">还没取字幕：贴链接后点「取字幕」。' +
+      "<br>取不到的话，把字幕文字复制到「📚 精读」里也能用同一套点词/收藏。</div>";
+  }
+
+  root.innerHTML = html;
+  biliBind();
+};
+
+function biliBind() {
+  const inp = document.getElementById("biliUrl");
+  if (inp) inp.addEventListener("input", function () { BILI.input = inp.value; });
+  const goBtn = document.getElementById("biliGo");
+  if (goBtn) goBtn.addEventListener("click", function () {
+    BILI.input = (document.getElementById("biliUrl") || {}).value || "";
+    biliLoad(BILI.input);
+  });
+  const toR = document.getElementById("biliToReader");
+  if (toR) toR.addEventListener("click", function () {
+    if (!BILI.subs.length) { BILI.msg = "还没有字幕"; VIEWS.bili(); return; }
+    READER.raw = BILI.subs.map(function (s) { return s.content; }).join(" ");
+    READER.sentences = BILI.subs.map(function (s) { return { en: s.content, cn: readerCn(s.content), fav: false }; });
+    READER.msg = "已从 B 站字幕导入 " + READER.sentences.length + " 句";
+    go("reader");
+  });
+  const cl = document.getElementById("biliClear");
+  if (cl) cl.addEventListener("click", function () {
+    BILI.bvid = ""; BILI.title = ""; BILI.subs = []; BILI.msg = ""; BILI.sel = -1; BILI.word = "";
+    VIEWS.bili();
+  });
+
+  const body = document.getElementById("biliBody");
+  if (!body) return;
+  body.addEventListener("click", function (e) {
+    const ws = e.target.closest(".rd-w");
+    if (ws) { BILI.sel = +ws.dataset.i; BILI.word = ws.dataset.w; VIEWS.bili(); return; }
+    const fav = e.target.closest(".rd-fav");
+    if (fav) {
+      const s = BILI.subs[+fav.dataset.i];
+      if (!s) return;
+      readerLoadList();
+      const exists = READER.list.some(function (x) { return x.en === s.content; });
+      if (exists) READER.list = READER.list.filter(function (x) { return x.en !== s.content; });
+      else READER.list.push({ en: s.content, cn: "", t: Date.now(), from: "bili" });
+      readerSaveList();
+      if (typeof toast === "function") toast(exists ? "已取消收藏" : "已收藏这句", "ok");
+      return;
+    }
+    const say = e.target.closest(".rd-say");
+    if (say) { const s = BILI.subs[+say.dataset.i]; if (s && typeof speak === "function") speak(s.content); return; }
+    const tr = e.target.closest(".rd-tr");
+    if (tr) {
+      const s = BILI.subs[+tr.dataset.i];
+      if (!s) return;
+      if (typeof aiKeyRead !== "function" || !aiKeyRead() || typeof aiChatByok !== "function") {
+        if (typeof toast === "function") toast("整句翻译需要先填 AI 通行证", "bad");
+        return;
+      }
+      s.cn = "翻译中…"; VIEWS.bili();
+      aiChatByok([
+        { role: "system", content: "把用户给的英文字幕译成自然的简体中文，只输出译文。" },
+        { role: "user", content: s.content }
+      ], null, { maxTokens: 200, timeout: 30000 }).then(function (t) {
+        s.cn = String(t || "").trim();
+        if (typeof toast === "function") toast(t ? s.cn : "翻译为空", "ok");
+      }).catch(function () { if (typeof toast === "function") toast("翻译失败", "bad"); });
+    }
+  });
+}
+
+/* ---------- exam.js ---------- */
+/* =====================================================================
+   AI 阅读出卷：贴一篇文章 → 选考试类型 → 出题 + 解析 + 生词 + 长难句
+   有 AI 通行证走模型；没有就走本地出卷（把高频/生词挖空，保证离线可用）
+   ===================================================================== */
+
+const EXAM = {
+  text: "",
+  type: "ielts",
+  busy: false,
+  msg: "",
+  paper: null,     /* {qs:[{q, opts:[], ans, why}], words:[{w,cn}], hard:[{en,cn}]} */
+  picked: {},      /* {qIndex: optionIndex} */
+  graded: false,
+  score: null
+};
+
+const EXAM_TYPES = [
+  { id: "cet", label: "四六级", extra: "词汇难度对标 CET-4/6，题干用中文" },
+  { id: "ielts", label: "雅思", extra: "题型对标 IELTS Reading（判断/选择/摘要填空）" },
+  { id: "gre", label: "GRE", extra: "词汇难度对标 GRE，题干用英文" }
+];
+
+function examWords(text) {
+  const seen = {};
+  const out = [];
+  (String(text).toLowerCase().match(/[a-z][a-z'-]{3,}/g) || []).forEach(function (w) {
+    if (seen[w]) return;
+    seen[w] = 1;
+    out.push(w);
+  });
+  return out;
+}
+
+/* 本地出卷：从文章里挑生词做「选词填空 / 词义选择」 */
+function examLocalPaper(text, type) {
+  const all = examWords(text);
+  let cand = all.filter(function (w) {
+    const m = WORD_MAP[w];
+    return m && m.cn && !/暂无/.test(m.cn);
+  });
+  if (cand.length < 12) {
+    /* 词库命中太少：退到 gloss 词典 */
+    try {
+      const gm = (typeof scanGlossMap === "function") ? scanGlossMap() : {};
+      cand = all.filter(function (w) { return gm[w]; }).map(function (w) { return w; });
+      cand.forEach(function (w) { if (!WORD_MAP[w]) WORD_MAP[w] = { w: w, cn: gm[w] }; });
+    } catch (e) {}
+  }
+  const sentences = String(text).split(/(?<=[.!?])\s+/).filter(function (s) { return s.split(" ").length >= 8; });
+  /* 挑「值得考」的词：优先高 band、长词，排除常见虚词 */
+  const STOP = { many: 1, some: 1, very: 1, than: 1, that: 1, this: 1, they: 1, them: 1, then: 1, there: 1,
+    their: 1, what: 1, when: 1, with: 1, will: 1, have: 1, from: 1, into: 1, more: 1, most: 1, also: 1,
+    only: 1, such: 1, other: 1, which: 1, about: 1, would: 1, could: 1, should: 1, because: 1, between: 1,
+    after: 1, before: 1, while: 1, where: 1, still: 1, these: 1, those: 1, being: 1, every: 1, often: 1 };
+  const ranked = cand.filter(function (w) { return !STOP[w]; }).sort(function (a, b) {
+    const wa = WORD_MAP[a] || {}, wb = WORD_MAP[b] || {};
+    const sa = (wa.band || 0) * 10 + Math.min(10, a.length) + (/[a-z]{9,}/.test(a) ? 4 : 0);
+    const sb = (wb.band || 0) * 10 + Math.min(10, b.length) + (/[a-z]{9,}/.test(b) ? 4 : 0);
+    return sb - sa;
+  });
+  const qs = [];
+  const pool = ranked.slice(0, 60);
+
+  /* 1) 词义选择：给单词选中文 */
+  pool.slice(0, 4).forEach(function (w) {
+    const m = WORD_MAP[w];
+    const wrong = [];
+    for (let i = 0; i < pool.length && wrong.length < 3; i++) {
+      const o = pool[i];
+      if (o === w) continue;
+      const cn = (WORD_MAP[o] || {}).cn;
+      if (cn && cn !== m.cn) wrong.push(cn);
+    }
+    if (wrong.length < 3) return;
+    const opts = wrong.concat([m.cn]).sort(function () { return Math.random() - 0.5; });
+    qs.push({
+      q: "「" + w + "」在文中的意思最接近：",
+      opts: opts,
+      ans: opts.indexOf(m.cn),
+      why: w + "：" + m.cn
+    });
+  });
+
+  /* 2) 选词填空：挖掉句中的目标词 */
+  sentences.slice(0, 4).forEach(function (s) {
+    const hit = pool.find(function (w) { return new RegExp("\\b" + w + "\\b", "i").test(s); });
+    if (!hit) return;
+    const blank = s.replace(new RegExp("\\b" + hit + "\\b", "i"), "______");
+    const wrong = [];
+    for (let i = 0; i < pool.length && wrong.length < 3; i++) {
+      if (pool[i] !== hit && pool[i].length > 3) wrong.push(pool[i]);
+    }
+    if (wrong.length < 3) return;
+    const opts = wrong.concat([hit]).sort(function () { return Math.random() - 0.5; });
+    qs.push({
+      q: "选词填空：" + blank,
+      opts: opts,
+      ans: opts.indexOf(hit),
+      why: "原句用的是 " + hit + "（" + (WORD_MAP[hit] || {}).cn + "）"
+    });
+  });
+
+  const words = pool.slice(0, 12).map(function (w) { return { w: w, cn: (WORD_MAP[w] || {}).cn || "" }; });
+  const hard = sentences.slice(0, 3).map(function (s) { return { en: s.trim(), cn: readerCn(s) }; });
+  return { qs: qs, words: words, hard: hard, source: "local" };
+}
+
+/* AI 出卷：要求严格 JSON */
+function examAiPaper(text, type, done) {
+  const t = EXAM_TYPES.find(function (x) { return x.id === type; }) || EXAM_TYPES[1];
+  const prompt =
+    "你是英语考试出题人。根据下面的文章出 6 道阅读题（4 道四选一、2 道判断对错），难度" + t.extra + "。" +
+    "只输出 JSON，格式：{\"qs\":[{\"q\":\"题干\",\"opts\":[\"A\",\"B\",\"C\",\"D\"],\"ans\":0,\"why\":\"解析\"}]," +
+    "\"words\":[{\"w\":\"生词\",\"cn\":\"中文释义\"}],\"hard\":[{\"en\":\"长难句原文\",\"cn\":\"中文拆解\"}]}。" +
+    "判断题的 opts 固定为 [\"True\",\"False\"]。ans 是正确选项下标。文章：\n" + String(text).slice(0, 6000);
+  const call = (typeof aiChat === "function") ? aiChat : aiChatByok;
+  call([
+    { role: "system", content: "只输出合法 JSON，不要 markdown 代码块，不要解释。" },
+    { role: "user", content: prompt }
+  ], null, { maxTokens: 1600, timeout: 90000 }).then(function (out) {
+    const s = String(out || "");
+    const m = s.match(/\{[\s\S]*\}/);
+    if (!m) { done("模型没返回 JSON"); return; }
+    let j = null;
+    try { j = JSON.parse(m[0]); } catch (e) { done("JSON 解析失败"); return; }
+    if (!j || !Array.isArray(j.qs) || !j.qs.length) { done("没有题目"); return; }
+    j.qs = j.qs.filter(function (q) { return q && q.q && Array.isArray(q.opts) && q.opts.length >= 2; });
+    j.words = Array.isArray(j.words) ? j.words : [];
+    j.hard = Array.isArray(j.hard) ? j.hard : [];
+    j.source = "ai";
+    done(null, j);
+  }).catch(function (e) { done((e && e.message) || "AI 调用失败"); });
+}
+
+VIEWS.exam = function () {
+  const root = document.getElementById("view-exam");
+  if (!root) return;
+  let html = '<div class="card"><div class="band-head"><b>AI 阅读出卷</b><span class="pill">贴文章 · 选考试 · 出题批改</span></div>' +
+    '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">' +
+      '<textarea id="examText" placeholder="把英文文章粘进来（也可以在「精读」里导入后点「用这篇出卷」）" style="width:100%;min-height:96px;padding:12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:13.5px">' + esc(EXAM.text) + "</textarea>" +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        EXAM_TYPES.map(function (t) {
+          return '<button class="btn ' + (EXAM.type === t.id ? "primary" : "ghost") + ' exam-type" data-t="' + t.id + '">' + t.label + "</button>";
+        }).join("") +
+      "</div>" +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<button class="btn primary" id="examGo"' + (EXAM.busy ? " disabled" : "") + ">" + (EXAM.busy ? "出卷中…" : "出卷") + "</button>" +
+        (EXAM.paper ? '<button class="btn ghost" id="examGrade">交卷批改</button><button class="btn ghost" id="examReset">清空</button>' : "") +
+      "</div>" +
+      (EXAM.msg ? '<div style="font-size:12.5px;color:var(--text-3)">' + esc(EXAM.msg) + "</div>" : "") +
+    "</div></div>";
+
+  if (EXAM.paper) {
+    const p = EXAM.paper;
+    html += '<div class="card" style="margin-top:12px"><div class="band-head"><b>试题</b>' +
+      '<span class="pill">' + (p.source === "ai" ? "AI 生成" : "本地生成") + "</span>" +
+      (EXAM.score !== null ? '<span class="pill" style="margin-left:auto">得分 ' + EXAM.score + " / " + p.qs.length + "</span>" : "") +
+      "</div>";
+    p.qs.forEach(function (q, i) {
+      const picked = EXAM.picked[i];
+      html += '<div class="exam-q" style="margin-top:14px">' +
+        '<div style="font-size:14.5px;line-height:1.7"><b>' + (i + 1) + ".</b> " + esc(q.q) + "</div>" +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">' +
+        q.opts.map(function (o, k) {
+          let cls = "btn ghost exam-opt";
+          if (EXAM.graded) {
+            if (k === q.ans) cls = "btn primary exam-opt";
+            else if (picked === k) cls = "btn bad exam-opt";
+          } else if (picked === k) cls = "btn primary exam-opt";
+          return '<button class="' + cls + '" data-q="' + i + '" data-k="' + k + '">' + esc(o) + "</button>";
+        }).join("") + "</div>" +
+        (EXAM.graded ? '<div style="margin-top:6px;font-size:12.5px;color:var(--text-3)">' + esc(q.why || "") + "</div>" : "") +
+        "</div>";
+    });
+    html += "</div>";
+
+    if (p.words && p.words.length) {
+      html += '<div class="card" style="margin-top:12px"><b>生词</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+        p.words.map(function (w) {
+          return '<button class="pill rd-w" data-w="' + esc(String(w.w).toLowerCase()) + '" data-i="-1" title="' + esc(w.cn) + '">' + esc(w.w) + "</button>";
+        }).join("") + "</div></div>";
+    }
+    if (p.hard && p.hard.length) {
+      html += '<div class="card" style="margin-top:12px"><b>长难句</b>' +
+        p.hard.map(function (h) {
+          return '<div class="rd-sent" style="padding-right:0"><div class="rd-en">' + esc(h.en) + "</div>" +
+            (h.cn ? '<div class="rd-cn">' + esc(h.cn) + "</div>" : "") + "</div>";
+        }).join("") + "</div>";
+    }
+    if (EXAM.selWord) html += '<div class="card" style="margin-top:12px">' + readerWordCard(EXAM.selWord) + "</div>";
+  }
+
+  root.innerHTML = html;
+  examBind();
+};
+
+function examBind() {
+  const ta = document.getElementById("examText");
+  if (ta) ta.addEventListener("input", function () { EXAM.text = ta.value; });
+  document.querySelectorAll(".exam-type").forEach(function (b) {
+    b.addEventListener("click", function () { EXAM.type = b.dataset.t; VIEWS.exam(); });
+  });
+  const goBtn = document.getElementById("examGo");
+  if (goBtn) goBtn.addEventListener("click", function () {
+    const text = (document.getElementById("examText") || {}).value || EXAM.text;
+    if (text.trim().split(/\s+/).length < 40) { EXAM.msg = "文章太短：至少 40 词才能出卷（现在 " + text.trim().split(/\s+/).length + " 词）"; VIEWS.exam(); return; }
+    EXAM.text = text;
+    EXAM.busy = true; EXAM.picked = {}; EXAM.graded = false; EXAM.score = null;
+    let engine = "script";
+    try { engine = (typeof aiActiveEngine === "function") ? aiActiveEngine() : "script"; } catch (e) {}
+    const hasAi = engine === "native" || engine === "byok" || engine === "webllm";
+    EXAM.msg = hasAi ? ("正在用 " + engine + " 引擎出卷…") : "没有可用 AI 引擎，先用本地出卷（去设置里填通行证可换成 AI 出卷）";
+    VIEWS.exam();
+    if (hasAi) {
+      examAiPaper(text, EXAM.type, function (err, paper) {
+        EXAM.busy = false;
+        if (err || !paper) {
+          EXAM.paper = examLocalPaper(text, EXAM.type);
+          EXAM.msg = "AI 出卷失败（" + (err || "空结果") + "），已改用本地出卷";
+        } else {
+          EXAM.paper = paper;
+          EXAM.msg = "AI 出卷完成：" + paper.qs.length + " 题";
+        }
+        VIEWS.exam();
+      });
+    } else {
+      EXAM.paper = examLocalPaper(text, EXAM.type);
+      EXAM.busy = false;
+      EXAM.msg = EXAM.paper.qs.length ? "本地出卷完成：" + EXAM.paper.qs.length + " 题" : "这篇文章里没有可用的题源词";
+      VIEWS.exam();
+    }
+  });
+
+  document.querySelectorAll(".exam-opt").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (EXAM.graded) return;
+      EXAM.picked[+b.dataset.q] = +b.dataset.k;
+      VIEWS.exam();
+    });
+  });
+
+  const grade = document.getElementById("examGrade");
+  if (grade) grade.addEventListener("click", function () {
+    const p = EXAM.paper;
+    if (!p) return;
+    let s = 0;
+    p.qs.forEach(function (q, i) { if (EXAM.picked[i] === q.ans) s++; });
+    EXAM.score = s; EXAM.graded = true;
+    if (typeof toast === "function") toast("得分 " + s + " / " + p.qs.length, s >= p.qs.length * 0.6 ? "ok" : "bad");
+    VIEWS.exam();
+  });
+
+  const reset = document.getElementById("examReset");
+  if (reset) reset.addEventListener("click", function () {
+    EXAM.paper = null; EXAM.picked = {}; EXAM.graded = false; EXAM.score = null; EXAM.msg = ""; VIEWS.exam();
+  });
+
+  document.querySelectorAll("#view-exam .rd-w").forEach(function (el) {
+    el.addEventListener("click", function () {
+      EXAM.selWord = el.dataset.w;
+      VIEWS.exam();
+    });
+  });
 }
 
 /* ---------- scan-trans.js ---------- */
