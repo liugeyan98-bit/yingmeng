@@ -1006,6 +1006,17 @@ html, body { overscroll-behavior-y: contain; }
 /* 浅色主题下药丸文字对比度只有 3.21，提深到 4.82（深色主题不变） */
 html[data-theme="light"] .pill,
 html:not([data-theme="dark"]) .pill { color: #5F6B88; }
+/* ---------- 精读 ---------- */
+.rd-sent { position: relative; padding: 10px 34px 10px 0; border-bottom: 1px dashed var(--line); }
+.rd-sent:last-child { border-bottom: 0; }
+.rd-en { font-size: 16px; line-height: 1.85; letter-spacing: .1px; }
+.rd-cn { margin-top: 4px; font-size: 13px; line-height: 1.7; color: var(--text-3); }
+.rd-w { cursor: pointer; border-bottom: 1px dotted transparent; }
+.rd-w:hover { border-bottom-color: var(--accent); background: var(--accent-soft); border-radius: 3px; }
+.rd-ops { position: absolute; right: 0; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.rd-ops button { border: 0; background: transparent; color: var(--text-3); font-size: 13px; cursor: pointer; padding: 2px; }
+.rd-fav.on { color: #f59e0b; }
+.rd-card { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2, rgba(255,255,255,.03)); }
 
 /* ===== 手机版样式 ===== */
 /* =====================================================================
@@ -1465,6 +1476,17 @@ html, body.m-body {
 /* 浅色主题下药丸文字对比度只有 3.21，提深到 4.82（深色主题不变） */
 html[data-theme="light"] .pill,
 html:not([data-theme="dark"]) .pill { color: #5F6B88; }
+/* ---------- 精读 ---------- */
+.rd-sent { position: relative; padding: 10px 34px 10px 0; border-bottom: 1px dashed var(--line); }
+.rd-sent:last-child { border-bottom: 0; }
+.rd-en { font-size: 16px; line-height: 1.85; letter-spacing: .1px; }
+.rd-cn { margin-top: 4px; font-size: 13px; line-height: 1.7; color: var(--text-3); }
+.rd-w { cursor: pointer; border-bottom: 1px dotted transparent; }
+.rd-w:hover { border-bottom-color: var(--accent); background: var(--accent-soft); border-radius: 3px; }
+.rd-ops { position: absolute; right: 0; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.rd-ops button { border: 0; background: transparent; color: var(--text-3); font-size: 13px; cursor: pointer; padding: 2px; }
+.rd-fav.on { color: #f59e0b; }
+.rd-card { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2, rgba(255,255,255,.03)); }
 </style>
 </head>
 <body class="m-body">
@@ -1533,7 +1555,8 @@ setTimeout(function () {
       <section class="view" id="view-output"></section>
       <section class="view" id="view-writing"></section>
       <section class="view" id="view-mock"></section>
-      <section class="view" id="view-scan"></section>
+      <section class="view" id="view-reader"></section>
+  <section class="view" id="view-scan"></section>
       <section class="view" id="view-shop"></section>
       <section class="view" id="view-ai"></section>
       <section class="view" id="view-wordlist"></section>
@@ -1567,7 +1590,8 @@ setTimeout(function () {
       <button data-view="speech"><i>🗣</i><span>口语</span></button>
       <button data-view="ai"><i>🤖</i><span>AI 对练</span></button>
       <button data-view="dialogue"><i>👥</i><span>听力对话</span></button>
-      <button data-view="scan"><i>📷</i><span>拍照识卷</span></button>
+      <button data-view="reader"><i>📚</i><span>精读</span></button>
+        <button data-view="scan"><i>📷</i><span>拍照识卷</span></button>
     </div>
     <div class="m-sheet-grp">雅思</div>
     <div class="m-sheet-grid">

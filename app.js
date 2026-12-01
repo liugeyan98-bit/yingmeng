@@ -1502,7 +1502,7 @@ const VIEW_META = {
   path: "学习路径", dash: "总览", cards: "单词卡", quiz: "词汇测验", spell: "拼写",
   listen: "听力", grammar: "语法", collo: "搭配", ielts: "雅思 9 分",
   output: "输出训练", shop: "商店", vocab: "生词本", settings: "设置", review: "复盘", mock: "整卷模考", writing: "写作批改", reading: "阅读", dialogue: "听力对话", wordlist: "考试词表", speech: "口语测评",
-  roots: "词根", shadow: "跟读", scan: "拍照识卷", ai: "AI 对练"
+  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", ai: "AI 对练"
 };
 const VIEW_ORDER = ["path", "dash", "review", "cards", "quiz", "spell", "listen", "reading", "scan", "dialogue", "speech", "grammar", "collo", "ielts", "mock", "writing"];
 const KEY_VIEWS = ["path", "dash", "cards", "quiz", "spell", "listen", "grammar", "collo", "ielts"];
@@ -4364,7 +4364,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bb2a181184d";
+const APP_BUILD = "bc59af06f24";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -43519,6 +43519,300 @@ function scanBind() {
       scanTranslateAll(localPending);
     });
   }
+}
+
+/* ---------- reader.js ---------- */
+/* =====================================================================
+   精读（Reader）：粘贴英文 / 贴链接导入 → 点词查义 + 行内中文 + 句子收藏
+   参考视频里的「小说 / 视频精读」：一行一句，点词出词卡，句子可收藏回看
+   ===================================================================== */
+
+const READER = {
+  raw: "",
+  url: "",
+  busy: false,
+  msg: "",
+  hideCn: false,
+  sentences: [],      /* [{en, cn, fav}] */
+  sel: -1,            /* 当前展开词卡的句子下标 */
+  wordKey: "",        /* 当前选中词 */
+  list: []            /* 收藏的句子 */
+};
+
+const READER_KEY = "ep.reader.sent.v1";
+
+function readerLoadList() {
+  try {
+    const raw = localStorage.getItem(READER_KEY);
+    READER.list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(READER.list)) READER.list = [];
+  } catch (e) { READER.list = []; }
+}
+
+function readerSaveList() {
+  try { localStorage.setItem(READER_KEY, JSON.stringify(READER.list.slice(-300))); } catch (e) {}
+}
+
+/* 断句：按 . ! ? … 换行切，保持顺序 */
+function readerSplit(text) {
+  const norm = String(text || "").replace(/\r/g, "").replace(/[ \t]+/g, " ").trim();
+  if (!norm) return [];
+  const parts = norm.split(/(?<=[.!?…])\s+|\n+/);
+  const out = [];
+  parts.forEach(function (p) {
+    const s = p.trim();
+    if (!s) return;
+    if (s.split(" ").length < 2) {
+      if (out.length) out[out.length - 1] += " " + s;
+      else out.push(s);
+      return;
+    }
+    out.push(s);
+  });
+  return out;
+}
+
+/* 每个词做成可点的 span，保留标点 */
+function readerLineHtml(en, idx) {
+  const toks = String(en).split(/(\s+)/);
+  let out = "";
+  toks.forEach(function (t) {
+    if (!t) return;
+    if (/^\s+$/.test(t)) { out += t; return; }
+    const m = t.match(/^([^\w']*)([\w'’\-]+)([^\w']*)$/);
+    if (!m) { out += esc(t); return; }
+    out += esc(m[1]) + '<span class="rd-w" data-i="' + idx + '" data-w="' + esc(m[2].toLowerCase().replace(/[’']/g, "'")) + '">' + esc(m[2]) + "</span>" + esc(m[3]);
+  });
+  return out;
+}
+
+function readerWordCard(word) {
+  const w = WORD_MAP[word] || null;
+  const rec = (typeof S !== "undefined" && S.words) ? S.words[word] : null;
+  let cn = w ? (w.cn || "") : "";
+  /* 词库里没有就退到 gloss 词典（覆盖常见词与考试词的释义） */
+  if (!cn) {
+    try {
+      const gm = (typeof scanGlossMap === "function") ? scanGlossMap() : null;
+      if (gm && gm[word]) cn = gm[word];
+    } catch (e) {}
+  }
+  const ipa = w ? (w.p || w.ipa || "") : "";
+  const ex = w ? (w.ex || "") : "";
+  const exCn = w ? (w.exCn || "") : "";
+  return '<div class="rd-card">' +
+    '<div class="row" style="align-items:baseline;gap:8px"><b style="font-size:17px">' + esc(word) + "</b>" +
+      (ipa ? '<span style="color:var(--text-3);font-size:12.5px">' + esc(ipa) + "</span>" : "") +
+      '<button class="btn ghost" id="rdSay" style="margin-left:auto;padding:4px 10px;font-size:12px">🔊 读</button>' +
+    "</div>" +
+    '<div style="margin-top:6px;font-size:14px">' + (cn ? esc(cn) : '<span style="color:var(--text-3)">词库里没有这个词</span>') + "</div>" +
+    (ex ? '<div style="margin-top:8px;font-size:13px;color:var(--text-2)">' + esc(ex) +
+      (exCn ? '<div style="color:var(--text-3);font-size:12.5px;margin-top:2px">' + esc(exCn) + "</div>" : "") + "</div>" : "") +
+    '<div class="row" style="margin-top:10px;gap:8px">' +
+      '<button class="btn primary" id="rdAdd" style="padding:6px 12px;font-size:13px">' +
+        (rec && rec.box > 0 ? "已在生词本" : "加入生词本") + "</button>" +
+      '<span style="font-size:12px;color:var(--text-3)">' + (rec ? "复习次数 " + (rec.seen || 0) : "") + "</span>" +
+    "</div></div>";
+}
+
+VIEWS.reader = function () {
+  readerLoadList();
+  if (!READER.sentences.length && !READER.raw) {
+    /* 首次进入：给一段示例，降低上手门槛 */
+    READER.raw = "Reading is not a test of memory. It is a conversation between your mind and the writer's. When a sentence resists you, slow down, look up the words you truly need, and read it again.";
+  }
+
+  let html = '<div class="card"><div class="band-head"><b>精读</b><span class="pill">粘贴文章 · 贴链接 · 点词查义</span></div>' +
+    '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">' +
+      '<textarea id="rdInput" placeholder="把英文文章粘在这里（支持整段/整章），或贴一个网页链接" style="width:100%;min-height:78px;padding:12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:13.5px">' + esc(READER.raw) + "</textarea>" +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<button class="btn primary" id="rdImport">导入并断句</button>' +
+        '<button class="btn ghost" id="rdFetch">从链接抓取</button>' +
+        '<button class="btn ghost" id="rdCn">' + (READER.hideCn ? "显示中文" : "隐藏中文") + "</button>" +
+        '<button class="btn ghost" id="rdFavs">收藏夹 ' + (READER.list.length ? "(" + READER.list.length + ")" : "") + "</button>" +
+      "</div>" +
+      (READER.msg ? '<div style="font-size:12.5px;color:var(--text-3)">' + esc(READER.msg) + "</div>" : "") +
+    "</div></div>";
+
+  if (READER.sentences.length) {
+    html += '<div class="card" style="margin-top:12px"><div id="rdBody">';
+    READER.sentences.forEach(function (s, i) {
+      const fav = (s.fav ? " on" : "");
+      html += '<div class="rd-sent" data-i="' + i + '">' +
+        '<div class="rd-en">' + readerLineHtml(s.en, i) + "</div>" +
+        (READER.hideCn || !s.cn ? "" : '<div class="rd-cn">' + esc(s.cn) + "</div>") +
+        '<div class="rd-ops"><button class="rd-fav' + fav + '" data-i="' + i + '" title="收藏这句">★</button>' +
+          '<button class="rd-say" data-i="' + i + '" title="朗读这句">🔊</button>' +
+          '<button class="rd-tr" data-i="' + i + '" title="整句翻译（需 AI 通行证）">译</button></div>' +
+        (s.cnFull ? '<div class="rd-cn" style="color:var(--accent,#22d3ee)">' + esc(s.cnFull) + "</div>" : "") +
+        (READER.sel === i && READER.wordKey ? readerWordCard(READER.wordKey) : "") +
+        "</div>";
+    });
+    html += "</div></div>";
+  } else {
+    html += '<div class="card" style="margin-top:12px;color:var(--text-3);font-size:13.5px">还没有内容：把文章粘到上面，点「导入并断句」。</div>';
+  }
+
+  const root = document.getElementById("view-reader");
+  root.innerHTML = html;
+  readerBind();
+};
+
+function readerRepaint() { VIEWS.reader(); }
+
+function readerBind() {
+  const imp = document.getElementById("rdImport");
+  if (imp) imp.addEventListener("click", function () {
+    const ta = document.getElementById("rdInput");
+    const text = ta ? ta.value : "";
+    if (!text.trim()) { READER.msg = "先粘一段英文"; readerRepaint(); return; }
+    READER.raw = text;
+    READER.sentences = readerSplit(text).map(function (en) {
+      return { en: en, cn: readerCn(en), fav: false };
+    });
+    READER.msg = "已断句 " + READER.sentences.length + " 句";
+    READER.sel = -1; READER.wordKey = "";
+    readerRepaint();
+  });
+
+  const fet = document.getElementById("rdFetch");
+  if (fet) fet.addEventListener("click", function () {
+    const ta = document.getElementById("rdInput");
+    const v = ta ? ta.value.trim() : "";
+    if (!/^https?:\/\//i.test(v)) { READER.msg = "把网页链接贴到输入框里，再点这个按钮"; readerRepaint(); return; }
+    READER.msg = "正在抓取…";
+    readerRepaint();
+    fetch(v).then(function (r) { return r.text(); }).then(function (t) {
+      const body = (t.match(/<article[^>]*>([\s\S]*?)<\/article>/i) || t.match(/<body[^>]*>([\s\S]*?)<\/body>/i) || [null, t])[1];
+      const text = body.replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+        .replace(/\s+/g, " ").trim();
+      const en = (text.match(/[A-Za-z][A-Za-z'"\-,.;: ]{60,}/) || [""])[0].trim();
+      if (!en || en.length < 60) {
+        READER.msg = "这个链接抓不到正文（可能需要登录或被跨域拦了），直接复制正文粘到输入框更稳";
+        readerRepaint();
+        return;
+      }
+      READER.raw = en.slice(0, 20000);
+      READER.sentences = readerSplit(READER.raw).map(function (s) { return { en: s, cn: readerCn(s), fav: false }; });
+      READER.msg = "已抓取并断句 " + READER.sentences.length + " 句";
+      READER.sel = -1;
+      readerRepaint();
+    }).catch(function () {
+      READER.msg = "抓取失败（跨域限制），把正文复制进输入框即可";
+      readerRepaint();
+    });
+  });
+
+  const cn = document.getElementById("rdCn");
+  if (cn) cn.addEventListener("click", function () { READER.hideCn = !READER.hideCn; readerRepaint(); });
+
+  const favs = document.getElementById("rdFavs");
+  if (favs) favs.addEventListener("click", function () {
+    readerLoadList();
+    if (!READER.list.length) { READER.msg = "还没有收藏的句子：点句子右边的 ★"; readerRepaint(); return; }
+    const txt = READER.list.slice(-40).reverse().map(function (x, i) {
+      return '<div class="rd-sent"><div class="rd-en">' + esc(x.en) + "</div>" +
+        (x.cn ? '<div class="rd-cn">' + esc(x.cn) + "</div>" : "") + "</div>";
+    }).join("");
+    READER.msg = "收藏夹（最近 40 条）";
+    const root = document.getElementById("view-reader");
+    root.innerHTML = '<div class="card"><div class="band-head"><b>句子收藏</b><span class="pill">' + READER.list.length + " 句</span>" +
+      '<button class="btn ghost" id="rdBack" style="margin-left:auto;padding:6px 12px;font-size:13px">返回精读</button></div>' +
+      '<div style="margin-top:12px">' + txt + "</div></div>";
+    document.getElementById("rdBack").addEventListener("click", function () { readerRepaint(); });
+  });
+
+  const body = document.getElementById("rdBody");
+  if (body) {
+    body.addEventListener("click", function (e) {
+      const ws = e.target.closest(".rd-w");
+      if (ws) {
+        const i = +ws.dataset.i;
+        READER.sel = i;
+        READER.wordKey = ws.dataset.w;
+        readerRepaint();
+        return;
+      }
+      const tr = e.target.closest(".rd-tr");
+      if (tr) {
+        const i = +tr.dataset.i;
+        const s = READER.sentences[i];
+        if (!s) return;
+        if (s.cnFull) { s.cnFull = ""; readerRepaint(); return; }
+        if (typeof aiActiveEngine !== "function" || typeof aiChatByok !== "function" || !(typeof aiKeyRead === "function" && aiKeyRead())) {
+          if (typeof toast === "function") toast("整句翻译需要先在设置里填 AI 通行证", "bad");
+          return;
+        }
+        s.cnFull = "翻译中…";
+        readerRepaint();
+        aiChatByok([
+          { role: "system", content: "你是英文翻译。把用户给的英文句子译成自然流畅的简体中文，只输出译文，不要任何解释。" },
+          { role: "user", content: s.en }
+        ], null, { maxTokens: 300, timeout: 30000 }).then(function (t) {
+          s.cnFull = String(t || "").trim();
+          readerRepaint();
+        }).catch(function () {
+          s.cnFull = "";
+          if (typeof toast === "function") toast("翻译失败，检查通行证或网络", "bad");
+          readerRepaint();
+        });
+        return;
+      }
+      const fav = e.target.closest(".rd-fav");
+      if (fav) {
+        const i = +fav.dataset.i;
+        const s = READER.sentences[i];
+        if (!s) return;
+        readerLoadList();
+        if (s.fav) {
+          s.fav = false;
+          READER.list = READER.list.filter(function (x) { return x.en !== s.en; });
+        } else {
+          s.fav = true;
+          READER.list.push({ en: s.en, cn: s.cn || "", t: Date.now() });
+        }
+        readerSaveList();
+        readerRepaint();
+        return;
+      }
+      const say = e.target.closest(".rd-say");
+      if (say) {
+        const s = READER.sentences[+say.dataset.i];
+        if (s && typeof speak === "function") speak(s.en);
+      }
+    });
+  }
+
+  const rdSay = document.getElementById("rdSay");
+  if (rdSay) rdSay.addEventListener("click", function () {
+    if (READER.wordKey && typeof speak === "function") speak(READER.wordKey);
+  });
+  const rdAdd = document.getElementById("rdAdd");
+  if (rdAdd) rdAdd.addEventListener("click", function () {
+    const k = READER.wordKey;
+    if (!k || typeof S === "undefined") return;
+    if (!S.words) S.words = {};
+    const rec = S.words[k] || (S.words[k] = { box: 0, due: 0, right: 0, wrong: 0, seen: 0, last: 0 });
+    rec.due = 0;
+    if (typeof SRS !== "undefined" && SRS.migrate) SRS.migrate(rec);
+    if (typeof saveState === "function") saveState();
+    if (typeof toast === "function") toast("已加入生词本：" + k, "ok");
+    readerRepaint();
+  });
+}
+
+/* 句子中文：先用本地逐词 gloss（离线可用），失败就留空 */
+function readerCn(en) {
+  try {
+    if (typeof scanGlossTranslate === "function") {
+      const t = scanGlossTranslate(en);
+      if (t && !/^[\s\W]*$/.test(t)) return t;
+    }
+  } catch (e) {}
+  return "";
 }
 
 /* ---------- scan-trans.js ---------- */
