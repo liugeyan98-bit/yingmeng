@@ -36,8 +36,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b096f943bef">
-  <link rel="preload" as="script" href="app.js?v=b096f943bef">
+<link rel="preload" as="script" href="data-core.js?v=bfc80cbac83">
+  <link rel="preload" as="script" href="app.js?v=bfc80cbac83">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1130,6 +1130,36 @@ body .q-quit {
 body .q-quit:active { transform: scale(.97); }
 /* 顶栏图标按钮也放大到 42px */
 body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
+/* ---------- 学习计划 ---------- */
+.plan-list { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.plan-item { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.plan-item.done { border-color: var(--accent); background: var(--accent-soft); }
+.plan-row { display: flex; align-items: center; gap: 12px; }
+.plan-check {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  border: 2px solid var(--line-2); background: transparent;
+  color: var(--accent); font-size: 16px; font-weight: 800; line-height: 1;
+  display: grid; place-items: center; cursor: pointer;
+}
+.plan-item.done .plan-check { border-color: var(--accent); background: var(--accent); color: #04220f; }
+.plan-main { flex: 1; min-width: 0; }
+.plan-main b { display: block; font-size: 14.5px; }
+.plan-main span { font-size: 12.5px; color: var(--text-3); }
+.plan-go { padding: 8px 14px !important; min-height: 40px; font-size: 13.5px !important; }
+.plan-bar { height: 5px; border-radius: 99px; background: var(--line-2); margin-top: 10px; overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s; }
+/* ---------- 路径页「生成计划」横幅 ---------- */
+.plan-banner {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 6px 0 12px; padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  border: 1.5px solid var(--accent);
+}
+.plan-banner-ic { font-size: 24px; }
+.plan-banner-b { flex: 1 1 180px; min-width: 0; }
+.plan-banner-b b { display: block; font-size: 14.5px; }
+.plan-banner-b span { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.plan-banner .btn { min-height: 42px; padding: 10px 16px !important; }
 
 /* ===== 手机版样式 ===== */
 /* =====================================================================
@@ -1738,6 +1768,36 @@ body .q-quit {
 body .q-quit:active { transform: scale(.97); }
 /* 顶栏图标按钮也放大到 42px */
 body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
+/* ---------- 学习计划 ---------- */
+.plan-list { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.plan-item { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.plan-item.done { border-color: var(--accent); background: var(--accent-soft); }
+.plan-row { display: flex; align-items: center; gap: 12px; }
+.plan-check {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  border: 2px solid var(--line-2); background: transparent;
+  color: var(--accent); font-size: 16px; font-weight: 800; line-height: 1;
+  display: grid; place-items: center; cursor: pointer;
+}
+.plan-item.done .plan-check { border-color: var(--accent); background: var(--accent); color: #04220f; }
+.plan-main { flex: 1; min-width: 0; }
+.plan-main b { display: block; font-size: 14.5px; }
+.plan-main span { font-size: 12.5px; color: var(--text-3); }
+.plan-go { padding: 8px 14px !important; min-height: 40px; font-size: 13.5px !important; }
+.plan-bar { height: 5px; border-radius: 99px; background: var(--line-2); margin-top: 10px; overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s; }
+/* ---------- 路径页「生成计划」横幅 ---------- */
+.plan-banner {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 6px 0 12px; padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  border: 1.5px solid var(--accent);
+}
+.plan-banner-ic { font-size: 24px; }
+.plan-banner-b { flex: 1 1 180px; min-width: 0; }
+.plan-banner-b b { display: block; font-size: 14.5px; }
+.plan-banner-b span { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.plan-banner .btn { min-height: 42px; padding: 10px 16px !important; }
 </style>
 </head>
 <body class="m-body">
@@ -1788,7 +1848,9 @@ setTimeout(function () {
 
   <main class="m-main">
     <div class="scroll" id="stage">
-      <section class="view" id="view-path"></section>
+      <section class="view" id="view-plan"></section>
+<section class="view" id="view-leveltest"></section>
+<section class="view" id="view-path"></section>
       <section class="view" id="view-dash"></section>
       <section class="view" id="view-review"></section>
       <section class="view" id="view-cards"></section>
@@ -1833,6 +1895,11 @@ setTimeout(function () {
   <div class="m-sheet-mask" id="mSheetMask"></div>
   <div class="m-sheet" id="mSheet">
     <div class="m-sheet-bar"></div>
+    <div class="m-sheet-grp">计划</div>
+    <div class="m-sheet-grid">
+      <button data-view="plan"><i>🗓</i><span>学习计划</span></button>
+      <button data-view="leveltest"><i>📊</i><span>水平测试</span></button>
+    </div>
     <div class="m-sheet-grp">练习</div>
     <div class="m-sheet-grid">
       <button data-view="quiz"><i>✓</i><span>词汇测验</span></button>
@@ -1882,9 +1949,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b096f943bef";</script>
-<script src="data-core.js?v=b096f943bef"></script>
-<script src="app.js?v=b096f943bef"></script>
+<script>window.__BUILD="bfc80cbac83";</script>
+<script src="data-core.js?v=bfc80cbac83"></script>
+<script src="app.js?v=bfc80cbac83"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
