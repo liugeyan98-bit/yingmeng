@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=bfc0b16286e">
-  <link rel="preload" as="script" href="app.js?v=bfc0b16286e">
+<link rel="preload" as="script" href="data-core.js?v=b13cec4f1ef">
+  <link rel="preload" as="script" href="app.js?v=b13cec4f1ef">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1100,10 +1100,10 @@ html, body.m-body {
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
-  /* iOS「添加到主屏幕」后 100dvh 会比实际可视区小，底部露出一条；
-     改用 JS 量出的 --app-h（window.innerHeight），并保留 100% 兜底 */
-  height: var(--app-h, 100%);
-  max-height: var(--app-h, 100%);
+  /* 不用 vh / 不用 JS 测量：只靠 inset 四边钉死，iOS 独立模式也不会露白 */
+  height: auto;
+  max-height: none;
+  min-height: 100%;
   min-height: 0;
   padding: 0;
   gap: 0;
@@ -1615,6 +1615,16 @@ body.m-body .m-tabbar::after {
   height: env(safe-area-inset-bottom, 0px); background: var(--surface);
 }
 .m-tabbar { padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important; }
+/* ---------- 屏幕最底兜底 ----------
+   iOS 独立模式若仍留一条（系统画的部分 CSS 管不到），
+   把 html/body 与底部 Tab 用同一个底色，视觉上就接上了。 */
+html { background: var(--surface); }
+body.m-body { background: var(--surface); }
+/* OEM 兜底：即使 webview 比屏幕矮，滚动区外也不会出现异色 */
+body.m-body::after {
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0;
+  height: 0; background: transparent;
+}
 </style>
 </head>
 <body class="m-body">
@@ -1759,9 +1769,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="bfc0b16286e";</script>
-<script src="data-core.js?v=bfc0b16286e"></script>
-<script src="app.js?v=bfc0b16286e"></script>
+<script>window.__BUILD="b13cec4f1ef";</script>
+<script src="data-core.js?v=b13cec4f1ef"></script>
+<script src="app.js?v=b13cec4f1ef"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
