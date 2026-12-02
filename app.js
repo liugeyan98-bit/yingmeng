@@ -1579,6 +1579,19 @@ function ensureReading(next) {
   return true;
 }
 
+/* 返回：安卓返回键与页面返回都走这里。返回 true = 页面已处理；false = 交给原生退出 */
+window.epBack = function () {
+  try {
+    if (typeof CURRENT !== "undefined" && CURRENT === "quiz" && typeof QUIZ !== "undefined" && QUIZ.started) {
+      QUIZ.started = false;
+      if (typeof renderQuiz === "function") renderQuiz();
+      return true;
+    }
+    if (typeof CURRENT !== "undefined" && CURRENT && CURRENT !== "path") { go("path"); return true; }
+  } catch (e) {}
+  return false;
+};
+
 function go(view) {
   if (!VIEW_META[view]) view = "dash";
   CURRENT = view;
@@ -3191,7 +3204,11 @@ function renderQuiz() {
   });
 
   host.innerHTML =
-    '<h2 class="vt">词汇测验</h2><p class="vs">第 ' + (QUIZ.i + 1) + " / " + QUIZ.list.length + " 题" +
+    '<div class="row" style="justify-content:space-between;align-items:baseline">' +
+      '<h2 class="vt" style="margin:0">词汇测验</h2>' +
+      '<button class="btn ghost" id="q-quit" style="padding:6px 12px;font-size:13px">结束本轮</button>' +
+    "</div>" +
+    '<p class="vs">第 ' + (QUIZ.i + 1) + " / " + QUIZ.list.length + " 题" +
       (QUIZ.combo > 1 ? '　<span class="pill learning">连击 ×' + QUIZ.combo + "</span>" : "") + "</p>" +
     '<div class="card drill">' +
       '<div class="dtop"><span class="tag">' + (q.kind === "en2cn" ? "英文→中文" : q.kind === "cn2en" ? "中文→英文" : "例句填空") + "</span>" +
@@ -3203,6 +3220,11 @@ function renderQuiz() {
       '<div id="q-fb"></div>' +
     "</div>";
 
+  const quitBtn = $("#q-quit");
+  if (quitBtn) quitBtn.addEventListener("click", function () {
+    QUIZ.started = false;
+    renderQuiz();
+  });
   $$("#q-opts .opt").forEach(function (btn, idx) {
     btn.addEventListener("click", function () { answerQuiz(btn, q, idx); });
   });
@@ -4534,7 +4556,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b24697d06f2";
+const APP_BUILD = "b48e9cfeb94";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
