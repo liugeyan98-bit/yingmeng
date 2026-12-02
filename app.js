@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b64ebd31166";
+const APP_BUILD = "b035d1a5931";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -50315,6 +50315,55 @@ function aiActiveEngine() {
   return "script";
 }
 
+/* ---------------- 人话错误提示 ---------------- */
+/* 把厂商返回的英文/JSON 错误翻译成「下一步该做什么」 */
+function aiFriendlyError(status, bodyText, provider) {
+  const name = (AI_PROVIDERS[provider] || {}).name || "厂商";
+  let detail = "";
+  try {
+    const j = JSON.parse(bodyText);
+    detail = String((j.error && (j.error.message || j.error.code)) || j.message || "").slice(0, 90);
+  } catch (e) {
+    detail = String(bodyText || "").replace(/\s+/g, " ").slice(0, 90);
+  }
+  const low = (detail + " " + String(bodyText || "")).toLowerCase();
+  const quote = detail ? "（厂商原话：" + detail + "）" : "";
+
+  if (status === 401) return "Key 无效或已被删除 —— 去控制台重新复制一次，注意别多带空格" + quote;
+  if (status === 403) return "这个 Key 没有权限：可能没开通该模型，或账号还没实名" + quote;
+  if (status === 404) return "模型不存在 —— 检查「模型」名（火山方舟要填 ep- 开头的接入点 ID，百炼用 qwen-plus）" + quote;
+  if (status === 413) return "这轮对话太长了 —— 点「换情景」重开一轮，或换短一点的问题";
+  if (status === 429) return "请求太频繁或免费额度已用完 —— 等 1 分钟再试；长期用建议换一家额度更大的" + quote;
+  if (status === 402 || /balance|quota|insufficient|欠费|余额|额度不足/.test(low)) {
+    return "余额或额度不足 —— 去控制台充值，或改用「阿里云百炼」（每模型 100 万 tokens 免费）" + quote;
+  }
+  if (status === 400) {
+    if (/model/.test(low)) return "模型名不对 —— 检查「模型」输入框，或点厂商下拉重选一次自动填好" + quote;
+    return "请求被拒绝（参数问题）" + quote;
+  }
+  if (status >= 500) return "厂商服务器暂时故障（HTTP " + status + "）—— 不是你的问题，过几分钟再试" + quote;
+  return name + " 返回 HTTP " + status + (detail ? "：" + detail : "");
+}
+
+/* 网络层失败：区分「被墙/被拦」和「你就断网了」 */
+function aiNetError(provider) {
+  if (provider === "zhipu") {
+    return "智谱的接口不允许浏览器直连（预检被网关拦），网页版调不通 —— 请换成「硅基流动」或「阿里云百炼」";
+  }
+  const off = (typeof navigator !== "undefined" && navigator.onLine === false);
+  if (off) return "手机当前没联网 —— 连上网络再点一次「测试连通」";
+  return "连不上服务器：可能是网络不稳定，或这家不允许浏览器直连 —— 先点「测试连通」确认，不行就换一家厂商";
+}
+
+/* 任意错误 → 一句人话 */
+function aiErrText(e, provider) {
+  if (!e) return "未知错误";
+  const raw = String((e && e.message) || e);
+  if (/^(Key 无效|这个 Key|模型不存在|这轮对话|请求太频繁|余额或额度|厂商服务器|连不上|智谱|手机当前|请求超时)/.test(raw)) return raw;
+  if (/Failed to fetch|NetworkError|load failed/i.test(raw)) return aiNetError(provider);
+  if (/AbortError|aborted/i.test(raw)) return "请求超时或被取消了，再试一次";
+  return raw.slice(0, 160);
+}
 /* ---------------- SSE 流式解析（OpenAI 兼容） ---------------- */
 /* 把一段 buffer 增量喂进来，返回 { tokens:[], rest:"", done:bool } */
 function aiParseSSE(buffer) {
@@ -50366,11 +50415,7 @@ function aiChatByok(messages, onToken, opts) {
     clearTimeout(timer);
     if (!r.ok) {
       return r.text().then(function (txt) {
-        let msg = "AI 返回 " + r.status;
-        if (r.status === 401 || r.status === 403) msg = "通行证无效或没有权限";
-        else if (r.status === 429) msg = "额度/频率超了，等一会儿再试";
-        else if (txt) msg += "：" + String(txt).slice(0, 120);
-        throw new Error(msg);
+        throw new Error(aiFriendlyError(r.status, txt, cfg.provider));
       });
     }
     if (!r.body || !r.body.getReader) {
@@ -50405,7 +50450,7 @@ function aiChatByok(messages, onToken, opts) {
     clearTimeout(timer);
     if (e && e.name === "AbortError") throw new Error("请求超时或被取消");
     if (e && /Failed to fetch|NetworkError|load failed/i.test(String(e.message))) {
-      throw new Error("连不上去：可能是该平台不允许浏览器直连（CORS），换一个厂商试试");
+      throw new Error(aiNetError(cfg.provider));
     }
     throw e;
   });
@@ -50831,7 +50876,7 @@ function aiOpenGuide() {
       msg.style.color = "var(--accent)";
       if (typeof VIEWS === "object" && VIEWS.ai) VIEWS.ai();
     }).catch(function (e) {
-      msg.textContent = "失败：" + ((e && e.message) || e);
+      msg.textContent = "失败：" + aiErrText(e, aiCfg().provider);
       msg.style.color = "#fca5a5";
     });
   });
@@ -50992,7 +51037,7 @@ VIEWS.ai = function () {
     aiSaveCfg({ key: (keyInput.value || "").trim(), sessionOnly: !!(sess && sess.checked) });
     aiMsg("测试中…", false);
     aiTestConnection().then(function (t) { aiMsg("连通成功：" + t, true); })
-      .catch(function (e) { aiMsg("失败：" + ((e && e.message) || e), false); });
+      .catch(function (e) { aiMsg("失败：" + aiErrText(e, aiCfg().provider), false); });
   });
   const guideBtn = document.getElementById("aiGuide");
   if (guideBtn) guideBtn.addEventListener("click", function () { aiOpenGuide(); });
@@ -51015,7 +51060,7 @@ VIEWS.ai = function () {
     }
     aiMsg("本地档已开启，正在加载…", false);
     aiLoadWebllm().then(function () { aiMsg("本地模型就绪，可以自由聊天了（离线）。", true); })
-      .catch(function (e) { aiMsg("本地模型加载失败：" + ((e && e.message) || e), false); });
+      .catch(function (e) { aiMsg("本地模型加载失败：" + aiErrText(e, "webllm"), false); });
   });
   const fr = document.getElementById("aiFuseReset");
   if (fr) fr.addEventListener("click", function () { aiFuseReset(); aiMsg("熔断已重置。", true); VIEWS.ai(); });
@@ -51092,9 +51137,9 @@ function aiSendText(text) {
     if (holder.content && typeof speak === "function") speak(holder.content);
   }).catch(function (e) {
     AICHAT.pending = false;
-    const msg = String((e && e.message) || e);
-    if (msg === "script-only") { aiPush({ role: "assistant", content: "需要先领通行证才能自由聊天。" }, true); return; }
-    aiPush({ role: "assistant", content: "⚠️ " + msg }, true);
+    const raw = String((e && e.message) || e);
+    if (raw === "script-only") { aiPush({ role: "assistant", content: "需要先领通行证才能自由聊天。" }, true); return; }
+    aiPush({ role: "assistant", content: "⚠️ " + aiErrText(e, aiCfg().provider) }, true);
   });
 }
 
