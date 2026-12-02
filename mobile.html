@@ -14,13 +14,21 @@
     if (forceDesk) return;
 
     var ua = navigator.userAgent || "";
-    var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     var touch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 1;
-    var iPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch);
-    var andPad = /Android/.test(ua) && !/Mobile/.test(ua);
-    var sw = Math.min(screen.width || 0, screen.height || 0);
-    var tablet = iPad || andPad || (coarse && touch && sw >= 600 && sw <= 1100);
-    if (tablet) location.replace("./mobile.html" + location.hash);
+    var isWin = /Windows NT/i.test(ua);
+    var isAndroid = /Android/i.test(ua);
+    var isIPhone = /iPhone|iPod/i.test(ua);
+    var mobileUA = /Mobile/i.test(ua);
+    /* iPadOS 13+ 默认报桌面 UA，靠「Macintosh + 触屏」识别 */
+    var iPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touch);
+
+    var goMobile = false;
+    if (iPad) goMobile = true;                              /* iPad 一律手机版 */
+    else if (isAndroid) goMobile = true;                    /* 安卓手机 + 安卓平板 */
+    else if (isIPhone) goMobile = true;                      /* iPhone */
+    /* 桌面系统（Windows / Linux / 普通 Mac）不跳，触屏笔记本也算桌面 */
+    if (!isWin && !iPad && !isAndroid && !isIPhone && /Mobile/i.test(ua)) goMobile = true;
+    if (goMobile) location.replace("./mobile.html" + location.hash);
   } catch (e) {}
 })();
 </script>
@@ -28,8 +36,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b1a597f9564">
-  <link rel="preload" as="script" href="app.js?v=b1a597f9564">
+<link rel="preload" as="script" href="data-core.js?v=bdbd8ce61ee">
+  <link rel="preload" as="script" href="app.js?v=bdbd8ce61ee">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1831,9 +1839,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b1a597f9564";</script>
-<script src="data-core.js?v=b1a597f9564"></script>
-<script src="app.js?v=b1a597f9564"></script>
+<script>window.__BUILD="bdbd8ce61ee";</script>
+<script src="data-core.js?v=bdbd8ce61ee"></script>
+<script src="app.js?v=bdbd8ce61ee"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
