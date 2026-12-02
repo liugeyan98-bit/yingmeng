@@ -4569,7 +4569,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bfc80cbac83";
+const APP_BUILD = "ba31aca3994";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -14385,19 +14385,43 @@ function planGen(goal, days) {
   const lv = LEVEL.result || (S.levelResult || null);
   const cur = (lv && lv.vocab) || 3000;
   const gap = Math.max(600, g.target - cur);
-  /* 每天新词量：按缺口/天数算，再按「一天能真正记住」的上限收敛 */
   const perDayRaw = (gap / days) * 0.95;
   const wordsPerDay = Math.max(10, Math.min(40, Math.round(perDayRaw / 5) * 5));
   const reviewPerDay = Math.max(30, Math.min(100, Math.round(wordsPerDay * 2.5 / 5) * 5));
-  const speaking = /^ielts/.test(goal);
-  const tasks = [
-    { id: "words", label: "学新词", need: wordsPerDay, unit: "个", view: "cards", auto: "learned" },
-    { id: "review", label: "复习到期词", need: reviewPerDay, unit: "个", view: "review", auto: "reviews" },
-    { id: "listen", label: "听力精听", need: 10, unit: "句", view: "listen", auto: "listen" },
-    { id: "read", label: "阅读 1 篇", need: 1, unit: "篇", view: "reading", auto: "manual" }
+  const ielts = /^ielts/.test(goal);
+  const cet = goal === "cet";
+  const gk = goal === "gaokao";
+
+  /* 一周七天的"专项"安排：覆盖听说读写 + 语法 + 模考 */
+  /* 每天固定覆盖：听力 + 阅读 + （口语或写作交替）+ 语法（隔天）+ 第 7 天模考 */
+  const week = [
+    { focus: "听力 · 阅读 · 口语",  skills: ["listen", "read", "shadow"] },
+    { focus: "听力 · 阅读 · 写作",  skills: ["listen", "read", "write", "grammar"] },
+    { focus: "听力 · 精读 · 口语",  skills: ["listen", "listenDlg", "read", "shadow"] },
+    { focus: "听力 · 阅读 · 写作",  skills: ["listen", "read", "write"] },
+    { focus: "听力 · 精读 · 语法",  skills: ["listen", "read", "reader", "grammar"] },
+    { focus: "听说读 · 输出",      skills: ["listen", "listenDlg", "read", "write"] },
+    { focus: "周测 · 复盘",        skills: ["mock", "reviewSkill"] }
   ];
-  if (speaking) tasks.push({ id: "speak", label: "AI 口语对练", need: 1, unit: "轮", view: "ai", auto: "manual" });
-  tasks.push({ id: "quiz", label: "词汇测验", need: 10, unit: "题", view: "quiz", auto: "quiz" });
+  const skillDefs = {
+    listen:      { id: "listen",     label: "听力精听",   need: 10, unit: "句", view: "listen",   auto: "listen" },
+    listenDlg:   { id: "listenDlg",  label: "听力对话",   need: 1,  unit: "组", view: "dialogue", auto: "manual" },
+    read:        { id: "read",       label: "阅读真题",   need: 1,  unit: "篇", view: "reading",  auto: "manual" },
+    reader:      { id: "reader",     label: "精读长文",   need: 1,  unit: "段", view: "reader",   auto: "manual" },
+    write:       { id: "write",      label: "写作练习",   need: 1,  unit: "篇", view: "writing",  auto: "manual" },
+    grammar:     { id: "grammar",    label: "语法专项",   need: 10, unit: "题", view: "grammar",  auto: "manual" },
+    shadow:      { id: "shadow",     label: "跟读打分",   need: 10, unit: "句", view: "shadow",   auto: "manual" },
+    mock:        { id: "mock",       label: "整卷模考",   need: 1,  unit: "套", view: "mock",     auto: "manual" },
+    reviewSkill: { id: "reviewSkill",label: "错题复盘",   need: 1,  unit: "次", view: "review",   auto: "manual" }
+  };
+
+  const template = week.map(function (d) {
+    let skills = d.skills.slice();
+    if (!ielts) skills = skills.filter(function (s) { return s !== "shadow" || cet; });
+    if (gk) skills = skills.concat(["grammar"]);
+    return { focus: d.focus, tasks: skills.map(function (k) { return skillDefs[k]; }).filter(Boolean) };
+  });
+
   return {
     active: true,
     goal: goal,
@@ -14405,9 +14429,22 @@ function planGen(goal, days) {
     startDay: todayKey(),
     wordsPerDay: wordsPerDay,
     reviewPerDay: reviewPerDay,
-    tasks: tasks,
+    template: template,
     checks: PLAN.checks || {}
   };
+}
+
+/* 某一天要做的事 = 每天的单词任务 + 当天专项 */
+function planTasksFor(dayIdx) {
+  planLoad();
+  if (!PLAN.active) return [];
+  const base = [
+    { id: "words",  label: "学新词",     need: PLAN.wordsPerDay,  unit: "个", view: "cards",  auto: "learned" },
+    { id: "review", label: "复习到期词", need: PLAN.reviewPerDay, unit: "个", view: "review", auto: "reviews" },
+    { id: "quiz",   label: "词汇测验",   need: 10,                unit: "题", view: "quiz",   auto: "quiz" }
+  ];
+  const tpl = (PLAN.template && PLAN.template[dayIdx % (PLAN.template.length || 1)]) || { tasks: [] };
+  return base.concat(tpl.tasks || []);
 }
 
 function planLoad() {
@@ -14419,7 +14456,8 @@ function planLoad() {
     PLAN.startDay = p.startDay;
     PLAN.wordsPerDay = p.wordsPerDay;
     PLAN.reviewPerDay = p.reviewPerDay;
-    PLAN.tasks = p.tasks;
+    PLAN.template = p.template || [];
+    PLAN.tasks = [];   /* 每天的任务由 planTasksFor(dayIdx) 现算，避免 planLoad 递归 */
     PLAN.checks = p.checks || {};
   }
   if (S.levelResult) LEVEL.result = S.levelResult;
@@ -14429,7 +14467,7 @@ function planSave() {
   S.plan = {
     active: PLAN.active, goal: PLAN.goal, days: PLAN.days, startDay: PLAN.startDay,
     wordsPerDay: PLAN.wordsPerDay, reviewPerDay: PLAN.reviewPerDay,
-    tasks: PLAN.tasks, checks: PLAN.checks
+    template: PLAN.template, checks: PLAN.checks
   };
   if (LEVEL.result) S.levelResult = LEVEL.result;
   saveState();
@@ -14647,12 +14685,12 @@ VIEWS.plan = function () {
     const hasLevel = !!LEVEL.result;
     host.innerHTML =
       '<h2 class="vt">学习计划</h2>' +
-      '<p class="vs">不用自己安排：先测词汇量，选目标，软件把每天该做什么排好。</p>' +
+      '<p class="vs">不用自己安排：先测词汇量，选目标，软件把「单词 / 听力 / 阅读 / 口语 / 写作 / 语法 / 模考」全排好。</p>' +
       '<div class="card" style="margin-top:14px">' +
         '<b style="font-size:15px">' + (hasLevel ? "你已经测过水平" : "还差两步") + "</b>" +
         (hasLevel
           ? '<p style="font-size:13.5px;color:var(--text-2);margin:8px 0">估算词汇量 ' + LEVEL.result.vocab + " 词（雅思约 " + LEVEL.result.band + "）。现在只差选目标和周期。</p>"
-          : '<p style="font-size:13.5px;color:var(--text-2);margin:8px 0">① 测词汇量（2 分钟）② 选目标与周期 → 自动排计划</p>') +
+          : '<p style="font-size:13.5px;color:var(--text-2);margin:8px 0">① 测词汇量（2 分钟）② 选目标与周期 → 自动排出每天的全维度计划</p>') +
         '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">' +
           '<button class="btn primary" id="plStart">' + (hasLevel ? "选目标，生成计划" : "先测词汇量") + "</button>" +
         "</div>" +
@@ -14665,25 +14703,40 @@ VIEWS.plan = function () {
   const total = PLAN.days;
   const pct = Math.min(100, Math.round((dayIdx / total) * 100));
   const g = LEVEL_GOALS[PLAN.goal] || LEVEL_GOALS.ielts65;
-  const doneCount = PLAN.tasks.filter(function (t) { return planProgress(t) >= t.need; }).length;
+  const tasks = planTasksFor(dayIdx);
+  const doneCount = tasks.filter(function (x) { return planProgress(x) >= x.need; }).length;
+  const allDone = doneCount >= tasks.length;
+
+  /* 本周 7 天概览 */
+  const weekHtml = (PLAN.template || []).map(function (d, i) {
+    const idx = dayIdx - (dayIdx % 7) + i;
+    const isToday = idx === dayIdx;
+    const isPast = idx < dayIdx;
+    const label = ["日", "一", "二", "三", "四", "五", "六"][(idx + 7) % 7];
+    return '<div class="wk-day' + (isToday ? " today" : "") + (isPast ? " past" : "") + '">' +
+      '<b>' + (isToday ? "今天" : "周" + label) + "</b>" +
+      "<span>" + esc(String(d.focus || "").replace(/ \+ /g, "<br>+")) + "</span>" +
+      "</div>";
+  }).join("");
 
   host.innerHTML =
     '<h2 class="vt">学习计划</h2>' +
     '<p class="vs">目标「' + esc(g.label) + "」· 第 " + (dayIdx + 1) + " / " + total + " 天 · 今天完成 " +
-      doneCount + "/" + PLAN.tasks.length + " 项" + (planTodayDone() ? '　<span class="pill learning">今天已完成 🎉</span>' : "") + "</p>" +
+      doneCount + "/" + tasks.length + " 项" + (allDone ? '　<span class="pill learning">今天已完成 🎉</span>' : "") + "</p>" +
     '<div class="progress" style="margin:10px 0 4px;height:8px"><i style="width:' + pct + '%"></i></div>' +
+
     '<div class="card" style="margin-top:12px">' +
-      '<b style="font-size:15px">今天要做</b>' +
+      '<b style="font-size:15px">今天要做（' + tasks.length + ' 项）</b>' +
       '<div class="plan-list">' +
-        PLAN.tasks.map(function (t) {
-          const p = Math.min(t.need, planProgress(t));
-          const ok = p >= t.need;
-          const pctT = Math.round((p / t.need) * 100);
+        tasks.map(function (t) {
+          const prog = Math.min(t.need, planProgress(t));
+          const ok = prog >= t.need;
+          const pctT = Math.round((prog / t.need) * 100);
           return '<div class="plan-item' + (ok ? " done" : "") + '">' +
             '<div class="plan-row">' +
               '<button class="plan-check" data-task="' + t.id + '">' + (ok ? "✓" : "") + "</button>" +
               '<div class="plan-main"><b>' + esc(t.label) + "</b>" +
-                '<span>' + p + " / " + t.need + " " + t.unit + "</span></div>" +
+                "<span>" + prog + " / " + t.need + " " + t.unit + "</span></div>" +
               '<button class="btn ghost plan-go" data-go="' + t.view + '">去练</button>' +
             "</div>" +
             '<div class="plan-bar"><i style="width:' + pctT + '%"></i></div>' +
@@ -14691,11 +14744,41 @@ VIEWS.plan = function () {
         }).join("") +
       "</div>" +
     "</div>" +
+
+    '<div class="card" style="margin-top:14px">' +
+      '<b style="font-size:15px">本周安排</b>' +
+      '<div class="wk-strip">' + weekHtml + "</div>" +
+      '<p style="font-size:12.5px;color:var(--text-3);margin:10px 0 0">每天固定有「单词 + 复习 + 测验」，上面每天的专项再加进去；第 7 天是模考与复盘。</p>' +
+    "</div>" +
+
+    '<div class="card" style="margin-top:14px">' +
+      '<div class="row" style="justify-content:space-between;align-items:baseline">' +
+        '<b style="font-size:15px">完整计划（' + total + ' 天）</b>' +
+        '<button class="btn ghost" id="plToggleAll" style="padding:6px 12px;font-size:13px">展开</button>' +
+      "</div>" +
+      '<div id="plAll" style="display:none;margin-top:10px;max-height:46vh;overflow:auto">' +
+        (function () {
+          var rows = [];
+          for (var d = 0; d < total; d++) {
+            var tpl = (PLAN.template || [])[d % (PLAN.template.length || 1)] || { tasks: [] };
+            var n = 3 + (tpl.tasks || []).length;
+            var mark = d < dayIdx ? "✓" : (d === dayIdx ? "今天" : "");
+            rows.push('<div class="full-day' + (d === dayIdx ? " today" : "") + '">' +
+              "<b>第 " + (d + 1) + " 天</b>" +
+              "<span>" + esc(tpl.focus || "") + " · " + n + " 项</span>" +
+              (mark ? '<em>' + mark + "</em>" : "") +
+            "</div>");
+          }
+          return rows.join("");
+        })() +
+      "</div>" +
+    "</div>" +
+
     '<div class="card" style="margin-top:14px">' +
       '<b style="font-size:15px">计划参数</b>' +
       '<p style="font-size:13px;color:var(--text-2);line-height:1.8;margin:8px 0">' +
-        "每天 <b>" + PLAN.wordsPerDay + "</b> 个新词 · 复习 <b>" + PLAN.reviewPerDay + "</b> 个 · " +
-        "预计 25–40 分钟。目标：" + esc(g.tip) + "。</p>" +
+        "每天 <b>" + PLAN.wordsPerDay + "</b> 个新词 · 复习 <b>" + PLAN.reviewPerDay + "</b> 个 · 预计 40–70 分钟。" +
+        "目标：" + esc(g.tip) + "。</p>" +
       '<div class="row" style="gap:8px;flex-wrap:wrap">' +
         '<button class="btn ghost" id="plRecalc">重新制定</button>' +
         '<button class="btn ghost" id="plLevel">重测水平</button>' +
@@ -14704,18 +14787,25 @@ VIEWS.plan = function () {
 
   Array.prototype.forEach.call(host.querySelectorAll(".plan-check"), function (b) {
     b.addEventListener("click", function () {
-      const t = PLAN.tasks.filter(function (x) { return x.id === b.dataset.task; })[0];
+      const t = tasks.filter(function (x) { return x.id === b.dataset.task; })[0];
       if (!t) return;
-      if (t.auto === "manual") planToggle(t.id);
+      if (t.auto === "manual") { planToggle(t.id); }
       else {
-        const p = planProgress(t);
-        if (p >= t.need) toast("这项是自动统计的，明天会重新开始", "ok");
+        if (planProgress(t) >= t.need) toast("这项是自动统计的，明天会重新开始", "ok");
         else go(t.view);
       }
     });
   });
   Array.prototype.forEach.call(host.querySelectorAll(".plan-go"), function (b) {
     b.addEventListener("click", function () { go(b.dataset.go); });
+  });
+  const toggleAll = document.getElementById("plToggleAll");
+  if (toggleAll) toggleAll.addEventListener("click", function () {
+    const box = document.getElementById("plAll");
+    if (!box) return;
+    const open = box.style.display !== "none";
+    box.style.display = open ? "none" : "block";
+    toggleAll.textContent = open ? "展开" : "收起";
   });
   document.getElementById("plRecalc").addEventListener("click", function () { go("leveltest"); });
   document.getElementById("plLevel").addEventListener("click", function () { go("leveltest"); });

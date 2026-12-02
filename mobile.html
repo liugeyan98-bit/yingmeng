@@ -36,8 +36,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=bfc80cbac83">
-  <link rel="preload" as="script" href="app.js?v=bfc80cbac83">
+<link rel="preload" as="script" href="data-core.js?v=ba31aca3994">
+  <link rel="preload" as="script" href="app.js?v=ba31aca3994">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1160,6 +1160,31 @@ body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
 .plan-banner-b b { display: block; font-size: 14.5px; }
 .plan-banner-b span { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 .plan-banner .btn { min-height: 42px; padding: 10px 16px !important; }
+/* ---------- 本周安排 ---------- */
+.wk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+.wk-day {
+  border-radius: 12px; padding: 8px 6px; text-align: center;
+  background: var(--surface-2); border: 1px solid var(--line-2);
+  min-height: 72px; display: flex; flex-direction: column; gap: 4px; justify-content: flex-start;
+}
+.wk-day b { font-size: 12px; }
+.wk-day span { font-size: 11px; line-height: 1.35; color: var(--text-3); }
+.wk-day.today { border-color: var(--accent); background: var(--accent-soft); }
+.wk-day.today b { color: var(--accent); }
+.wk-day.past { opacity: .55; }
+@media (max-width: 380px) {
+  .wk-strip { grid-template-columns: repeat(4, 1fr); }
+}
+/* ---------- 完整计划列表 ---------- */
+.full-day {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 10px; background: var(--surface-2);
+  margin-bottom: 6px; font-size: 13px;
+}
+.full-day b { min-width: 62px; font-size: 12.5px; }
+.full-day span { flex: 1; color: var(--text-3); font-size: 12.5px; }
+.full-day em { font-style: normal; font-size: 11.5px; color: var(--accent); font-weight: 700; }
+.full-day.today { border: 1px solid var(--accent); background: var(--accent-soft); }
 
 /* ===== 手机版样式 ===== */
 /* =====================================================================
@@ -1798,6 +1823,31 @@ body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
 .plan-banner-b b { display: block; font-size: 14.5px; }
 .plan-banner-b span { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 .plan-banner .btn { min-height: 42px; padding: 10px 16px !important; }
+/* ---------- 本周安排 ---------- */
+.wk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+.wk-day {
+  border-radius: 12px; padding: 8px 6px; text-align: center;
+  background: var(--surface-2); border: 1px solid var(--line-2);
+  min-height: 72px; display: flex; flex-direction: column; gap: 4px; justify-content: flex-start;
+}
+.wk-day b { font-size: 12px; }
+.wk-day span { font-size: 11px; line-height: 1.35; color: var(--text-3); }
+.wk-day.today { border-color: var(--accent); background: var(--accent-soft); }
+.wk-day.today b { color: var(--accent); }
+.wk-day.past { opacity: .55; }
+@media (max-width: 380px) {
+  .wk-strip { grid-template-columns: repeat(4, 1fr); }
+}
+/* ---------- 完整计划列表 ---------- */
+.full-day {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 10px; background: var(--surface-2);
+  margin-bottom: 6px; font-size: 13px;
+}
+.full-day b { min-width: 62px; font-size: 12.5px; }
+.full-day span { flex: 1; color: var(--text-3); font-size: 12.5px; }
+.full-day em { font-style: normal; font-size: 11.5px; color: var(--accent); font-weight: 700; }
+.full-day.today { border: 1px solid var(--accent); background: var(--accent-soft); }
 </style>
 </head>
 <body class="m-body">
@@ -1949,9 +1999,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="bfc80cbac83";</script>
-<script src="data-core.js?v=bfc80cbac83"></script>
-<script src="app.js?v=bfc80cbac83"></script>
+<script>window.__BUILD="ba31aca3994";</script>
+<script src="data-core.js?v=ba31aca3994"></script>
+<script src="app.js?v=ba31aca3994"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
