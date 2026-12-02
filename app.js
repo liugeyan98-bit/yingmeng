@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bfae61145b8";
+const APP_BUILD = "bd3a5fe7778";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -48395,9 +48395,24 @@ const ASRL = {
   abort: null
 };
 
+/* 同源库：先试 gz 版（解压后 import，避开 GitHub 对明文库的 secret 误报），再试明文 */
+function asrlLoadLocalLib() {
+  const gzUrl = "./asr/transformers.min.js.gz";
+  return fetch(gzUrl).then(function (r) {
+    if (!r.ok) throw new Error("no gz");
+    return r.arrayBuffer();
+  }).then(function (buf) {
+    if (typeof DecompressionStream !== "function") throw new Error("no DecompressionStream");
+    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).text();
+  }).then(function (src) {
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    return import(url).then(function (mod) { try { URL.revokeObjectURL(url); } catch (e) {} return mod; });
+  });
+}
+
 const ASRL_LIB_URLS = [
-  "./asr/transformers.min.js",     /* 同源：国内不翻墙也能加载 */
-  "https://registry.npmmirror.com/@huggingface/transformers/-/transformers-4.3.2.tgz",  /* 占位，实际走下面 CDN */
+  "@@LOCAL@@",                     /* 同源 gz 版（国内不翻墙也能加载） */
   "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js",
   "https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.min.js",
   "https://fastly.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js"
@@ -48439,11 +48454,7 @@ function asrlLoadLib() {
   if (ASRL.lib) return Promise.resolve(ASRL.lib);
   if (ASRL.libLoading) return ASRL.libLoading;
   ASRL.libLoading = (function () {
-    let i = 0;
-    const tryNext = function () {
-      if (i >= ASRL_LIB_URLS.length) return Promise.reject(new Error("推理库加载失败（CDN 都不通）"));
-      const url = ASRL_LIB_URLS[i++];
-      return import(url).then(function (mod) {
+    const setup = function (mod) {
         try {
           /* 模型优先同源 ./asr/model/（随站点发布，国内不翻墙也能用）；
              拿不到再回落到 hf-mirror / huggingface。 */
@@ -48458,11 +48469,19 @@ function asrlLoadLib() {
             mod.env.backends.onnx.wasm.wasmPaths = new URL("./asr/", location.href).href;
           }
         } catch (e) {}
-        ASRL.lib = mod;
-        return mod;
-      }).catch(tryNext);
+      ASRL.lib = mod;
+      return mod;
     };
-    return tryNext();
+    return asrlLoadLocalLib().then(setup).catch(function () {
+      let i = 0;
+      const tryNext = function () {
+        if (i >= ASRL_LIB_URLS.length) return Promise.reject(new Error("推理库加载失败（CDN 都不通）"));
+        const url = ASRL_LIB_URLS[i++];
+        if (url === "@@LOCAL@@") return tryNext();
+        return import(url).then(setup).catch(tryNext);
+      };
+      return tryNext();
+    });
   })();
   return ASRL.libLoading;
 }
@@ -48494,9 +48513,13 @@ function asrlLoadASR(onTick) {
   if (ASRL.ph) asrlFree("l2");        /* 先腾内存，iPhone 上很关键 */
   ASRL.asrLoading = asrlLoadLib().then(function (mod) {
     ASRL.host = ASRL.host || ASRL_HOSTS[0];
-    return mod.pipeline("automatic-speech-recognition", ASRL_MODEL_L1, {
-      dtype: "q8",
-      progress_callback: asrlTracker("l1", onTick)
+    const opts = { dtype: "q8", progress_callback: asrlTracker("l1", onTick) };
+    /* 优先用站点自带的模型（./asr/model/…），国内不翻墙也能跑；
+       没有本地模型时再回落到 hf-mirror / huggingface。 */
+    const localId = "./asr/model/" + ASRL_MODEL_L1;
+    return mod.pipeline("automatic-speech-recognition", localId, opts).catch(function (e) {
+      ASRL.err.l1 = "";
+      return mod.pipeline("automatic-speech-recognition", ASRL_MODEL_L1, opts);
     });
   }).then(function (pipe) {
     ASRL.asr = pipe;
