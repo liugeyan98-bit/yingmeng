@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b13cec4f1ef">
-  <link rel="preload" as="script" href="app.js?v=b13cec4f1ef">
+<link rel="preload" as="script" href="data-core.js?v=b8e63ae0ead">
+  <link rel="preload" as="script" href="app.js?v=b8e63ae0ead">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1147,13 +1147,17 @@ html, body.m-body {
   flex: none;
 }
 .m-brand .crumb {
-  font-size: 13.5px;
-  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: .01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.m-brand .crumb b { color: var(--text); }
+.m-brand .crumb b { color: var(--text); font-weight: 700; }
 .m-head-act { display: flex; gap: 6px; flex: none; }
 .m-head-act .icon-btn {
   width: 38px; height: 38px;
@@ -1217,7 +1221,7 @@ html, body.m-body {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   /* 底部安全区由 .m-tabbar 负责，这里再加一次会让内容离 Home 条太远（双份留白） */
-  padding: 12px 14px 18px;
+  padding: 12px 14px 8px;
 }
 /* 手机版隐藏桌面版的顶部 chip 条（已移到 .m-hud） */
 .m-app .topbar { display: none; }
@@ -1769,9 +1773,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b13cec4f1ef";</script>
-<script src="data-core.js?v=b13cec4f1ef"></script>
-<script src="app.js?v=b13cec4f1ef"></script>
+<script>window.__BUILD="b8e63ae0ead";</script>
+<script src="data-core.js?v=b8e63ae0ead"></script>
+<script src="app.js?v=b8e63ae0ead"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
