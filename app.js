@@ -1498,10 +1498,23 @@ function applyFontScale() {
 function applyTheme() {
   const t = S.settings.theme === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", t);
+  if (typeof syncThemeColor === "function") syncThemeColor();
   applyFontScale();
   const label = $("#themeLabel");
   if (label) label.textContent = t === "light" ? "浅色" : "深色";
 }
+/* 让 iOS/安卓的 theme-color 跟着主题走（浅色时用浅背景，避免系统栏与页面撞色） */
+function syncThemeColor() {
+  try {
+    const light = document.documentElement.getAttribute("data-theme") !== "dark";
+    const c = light ? "#f3f6ff" : "#0f1115";
+    let m = document.querySelector('meta[name="theme-color"]');
+    if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
+    m.setAttribute("content", c);
+  } catch (e) {}
+}
+syncThemeColor();
+
 function toggleTheme() {
   S.settings.theme = S.settings.theme === "light" ? "dark" : "light";
   applyTheme();
@@ -4521,7 +4534,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b0cfb218bfb";
+const APP_BUILD = "b8b95d5cf8d";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
