@@ -2875,7 +2875,13 @@ function distractorPool(word, key) {
   return same.length >= 6 ? same : same.concat(near);
 }
 function pickDistractors(word, key, n) {
-  const pool = distractorPool(word, key);
+  const pool = distractorPool(word, key).filter(function (x) {
+    /* 占位释义（八部词典都查不到）不能当选项，否则会出现「（该词条暂无中文释义）」 */
+    const g = String(x.cn || "");
+    if (x.noGloss || /暂无|均无条目/.test(g)) return false;
+    if (key === "cn" && !stripPos(g).trim()) return false;
+    return true;
+  });
   if (!pool.length) return [];
   const wantPos = posOfGloss(word.cn);
   const baseLen = String(word[key] || "").length;
@@ -3114,6 +3120,7 @@ function buildQuestion(word, mode) {
   if (type === "cloze" && !word.ex) return buildQuestion(word, "en2cn");
 
   let prompt = "", options = [], answer = "";
+  if (type === "en2cn" && (!word.cn || /暂无|均无条目/.test(String(word.cn)))) return buildQuestion(word, "cn2en");
   if (type === "en2cn") {
     prompt = '<span style="color:var(--text3);font-size:13px">「' + esc(word.w) + "」的意思是？</span>";
     /* 选项格式统一：去掉词性前缀，避免只有正确答案带 n./adj. 而泄露答案 */
@@ -4556,7 +4563,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b6c5eb38fee";
+const APP_BUILD = "be1363001cc";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
