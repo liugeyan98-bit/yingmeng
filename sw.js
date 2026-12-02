@@ -1,5 +1,5 @@
 /* EnglishPro Service Worker —— 由 build.js 生成，请勿手改 */
-const VERSION = "ep-e70fc63d5f";
+const VERSION = "ep-5551ffd7d4";
 const CORE = [
   "./", "./index.html", "./mobile.html",
   "./manifest.webmanifest", "./manifest-mobile.webmanifest",

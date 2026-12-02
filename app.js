@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bac539fd036";
+const APP_BUILD = "b5e1febff05";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -50153,6 +50153,22 @@ const AI_PROVIDERS = {
     model: "deepseek-chat",
     keyUrl: "https://platform.deepseek.com/",
     hint: "注册 → API Keys → 创建"
+  },
+  dashscope: {
+    name: "阿里云百炼（通义）",
+    note: "每模型 100 万 tokens 免费额度，浏览器可直连",
+    base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-plus",
+    keyUrl: "https://bailian.console.aliyun.com/",
+    hint: "登录 → API-KEY → 创建"
+  },
+  ark: {
+    name: "火山方舟（豆包）",
+    note: "新用户每个模型有免费额度，速度快",
+    base: "https://ark.cn-beijing.volces.com/api/v3",
+    model: "doubao-pro-32k",
+    keyUrl: "https://console.volcengine.com/ark",
+    hint: "开通 → API Key → 创建推理接入点"
   },
   custom: {
     name: "自定义（任意 OpenAI 兼容）",
