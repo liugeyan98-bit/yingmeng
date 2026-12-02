@@ -4504,7 +4504,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bbdf4327e34";
+const APP_BUILD = "b0f8f906f15";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -6621,7 +6621,10 @@ function finishMock(byUser) {
   syncChrome();
 }
 
-VIEWS.mock = function () { mockRender(); };
+VIEWS.mock = function () {
+  if (!window.__readingLoaded && typeof window.loadReadingBundle === "function") {
+    window.loadReadingBundle().then(function () { if (CURRENT === "mock") VIEWS.mock(); });
+  } mockRender(); };
 
 /* ---------- common-words.js ---------- */
 /* 常用英语词表（Google 10k，用于拼写检查白名单）
@@ -12020,7 +12023,10 @@ function writingResultHtml(r) {
     "</div>" + issues.join("");
 }
 
-VIEWS.writing = function () { writingRender(); };
+VIEWS.writing = function () {
+  if (!window.__readingLoaded && typeof window.loadReadingBundle === "function") {
+    window.loadReadingBundle().then(function () { if (CURRENT === "writing") VIEWS.writing(); });
+  } writingRender(); };
 
 /* ---------- reading.js ---------- */
 /* =====================================================================
@@ -13260,6 +13266,9 @@ function speechSupported() {
 }
 
 VIEWS.speech = function () {
+  if (!window.__readingLoaded && typeof window.loadReadingBundle === "function") {
+    window.loadReadingBundle().then(function () { if (CURRENT === "speech") VIEWS.speech(); });
+  }
   const host = $("#view-speech");
   if (!SPEECH.pool) SPEECH.pool = sessionShuffle(speechPool()).slice(0, 20);
   const cur = SPEECH.pool[SPEECH.idx % SPEECH.pool.length];
@@ -13415,6 +13424,9 @@ function speechBankHtml() {
 
 const _speechInner = VIEWS.speech;
 VIEWS.speech = function () {
+  if (!window.__readingLoaded && typeof window.loadReadingBundle === "function") {
+    window.loadReadingBundle().then(function () { if (CURRENT === "speech") VIEWS.speech(); });
+  }
   _speechInner.apply(this, arguments);
   const host = $("#view-speech");
   if (!host) return;
