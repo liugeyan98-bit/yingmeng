@@ -4534,7 +4534,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bdbd8ce61ee";
+const APP_BUILD = "bfa89ae581e";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================

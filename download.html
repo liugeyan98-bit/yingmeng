@@ -11,35 +11,47 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
 background:#0f1115;color:#f2f5f9;min-height:100dvh;display:flex;flex-direction:column;
-align-items:center;justify-content:center;padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));gap:16px;text-align:center}
+align-items:center;justify-content:center;padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));gap:14px}
 .mark{width:88px;height:88px;border-radius:22px;display:grid;place-items:center;
 background:linear-gradient(150deg,#34d399,#10b981);color:#052e1e;font-size:40px;font-weight:800;
 box-shadow:0 3px 0 #0a7a56}
 h1{font-size:26px;font-weight:800}
-p{color:#a7b0c0;font-size:14px;line-height:1.7;max-width:340px}
-.btn{display:block;width:100%;max-width:340px;padding:16px;border-radius:16px;
+p{color:#a7b0c0;font-size:14px;line-height:1.7;max-width:340px;text-align:center}
+.btn{display:block;width:100%;max-width:340px;padding:16px;border-radius:16px;text-align:center;
 background:#10b981;color:#052e1e;font-weight:800;font-size:16px;text-decoration:none;
 box-shadow:0 4px 0 #0a7a56}
 .btn.ghost{background:transparent;color:#f2f5f9;border:1.5px solid #272c36;box-shadow:none;font-weight:600}
-.sec{width:100%;max-width:340px;text-align:left;margin-top:8px}
+.btn.small{padding:12px;font-size:14px;font-weight:600}
+.sec{width:100%;max-width:340px;text-align:left;margin-top:6px}
 .sec h2{font-size:13px;color:#727d90;font-weight:600;letter-spacing:.04em;margin-bottom:8px}
-.tip{font-size:12.5px;color:#727d90;line-height:1.75;max-width:340px;text-align:left}
-.ver{font-size:12px;color:#5a6473}
+.tip{font-size:12.5px;color:#8b93a3;line-height:1.8;max-width:340px;text-align:left}
+.warn{max-width:340px;width:100%;padding:12px 14px;border-radius:12px;
+background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);color:#fbbf24;
+font-size:12.5px;line-height:1.7;text-align:left}
+.ver{font-size:12px;color:#5a6473;margin-top:4px}
 </style></head><body>
 <div class="mark">英</div>
 <h1>英梦</h1>
 <p>英语学习应用 · 词表 / 阅读 / 听力 / 口语 / 写作 / 讲座 / 拍照识卷</p>
 
-<div class="sec"><h2>安卓</h2></div>
-<a class="btn" href="yingmeng.apk" download>下载 APK 安装包（1.0.1 · 113 KB）</a>
+<div class="sec"><h2>安卓安装包</h2></div>
+<a class="btn" href="yingmeng.apk" download>下载 APK（1.0.1 · 113 KB）</a>
 
-<div class="sec"><h2>iPhone / iPad</h2></div>
+<div class="warn">
+<b>如果浏览器弹「风险提示 / 已停止访问此网页」：</b><br>
+这不是病毒警告，是国内浏览器对「GitHub 域名 + APK」的统一拦截。点页面上的 <b>「继续访问」</b> 就能继续下载。
+</div>
+
+<a class="btn ghost small" href="yingmeng-apk.zip" download>被拦了？下压缩包版（解压即得 APK）</a>
+
+<div class="sec"><h2>iPhone / iPad / 安卓平板</h2></div>
 <a class="btn ghost" href="mobile.html">打开网页版 → 添加到主屏幕</a>
 
 <div class="tip">
-<b>安卓：</b>下载后点开安装，系统提示时允许「安装未知来源应用」。<br><br>
-<b>iPhone：</b>用 Safari 打开上面的网页版，点底部「分享」→「添加到主屏幕」，桌面会出现「英」字图标，全屏运行、可离线。<br>
-iOS 原生安装包需要 macOS + Xcode 编译（工程已备好，见交付包）。
+<b>安卓安装：</b>下载后点开，系统提示时允许「安装未知来源应用」。<br><br>
+<b>iPhone：</b>用 Safari 打开网页版，点底部「分享」→「添加到主屏幕」，桌面会出现「英」图标，全屏运行、可离线。<br><br>
+<b>平板：</b>iPad / 安卓平板直接用网页版即可，会自动使用手机版布局（底部 Tab）。<br><br>
+<b>还不行？</b>用电脑下载 APK，通过微信/QQ「文件传输助手」发到手机再安装；或换用 Chrome / Edge 浏览器打开本页。
 </div>
-<div class="ver">v1.0 · Android 7.0+ / iOS 15+</div>
+<div class="ver">v1.0.1 · Android 7.0+ / iOS 15+</div>
 </body></html>
