@@ -3206,7 +3206,7 @@ function renderQuiz() {
   host.innerHTML =
     '<div class="row" style="justify-content:space-between;align-items:baseline">' +
       '<h2 class="vt" style="margin:0">词汇测验</h2>' +
-      '<button class="btn ghost" id="q-quit" style="padding:6px 12px;font-size:13px">结束本轮</button>' +
+      '<button class="btn ghost q-quit" id="q-quit">← 结束本轮</button>' +
     "</div>" +
     '<p class="vs">第 ' + (QUIZ.i + 1) + " / " + QUIZ.list.length + " 题" +
       (QUIZ.combo > 1 ? '　<span class="pill learning">连击 ×' + QUIZ.combo + "</span>" : "") + "</p>" +
@@ -4556,7 +4556,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b48e9cfeb94";
+const APP_BUILD = "b6c5eb38fee";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================

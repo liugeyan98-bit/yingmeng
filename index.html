@@ -35,8 +35,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-<link rel="preload" as="script" href="data-core.js?v=b48e9cfeb94">
-  <link rel="preload" as="script" href="app.js?v=b48e9cfeb94">
+<link rel="preload" as="script" href="data-core.js?v=b6c5eb38fee">
+  <link rel="preload" as="script" href="app.js?v=b6c5eb38fee">
   <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1116,6 +1116,23 @@ html:not([data-theme="dark"]) .pill { color: #5F6B88; }
 .ai-banner-b { flex: 1 1 200px; min-width: 0; }
 .ai-banner-b b { display: block; font-size: 15px; margin-bottom: 4px; }
 .ai-banner-b span { display: block; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+/* ---------- 答题页「结束本轮」：触控区 ≥44px ---------- */
+body .q-quit {
+  min-height: 44px;
+  min-width: 116px;
+  padding: 10px 16px !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-2) !important;
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  -webkit-tap-highlight-color: transparent;
+}
+body .q-quit:active { transform: scale(.97); }
+/* 顶栏图标按钮也放大到 42px */
+body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
 </style>
 </head>
 <body>
@@ -1254,9 +1271,9 @@ setTimeout(function () {
 <div id="toast"></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script>window.__BUILD="b48e9cfeb94";</script>
-<script src="data-core.js?v=b48e9cfeb94"></script>
-<script src="app.js?v=b48e9cfeb94"></script>
+<script>window.__BUILD="b6c5eb38fee";</script>
+<script src="data-core.js?v=b6c5eb38fee"></script>
+<script src="app.js?v=b6c5eb38fee"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
