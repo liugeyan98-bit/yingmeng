@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b8e63ae0ead">
-  <link rel="preload" as="script" href="app.js?v=b8e63ae0ead">
+<link rel="preload" as="script" href="data-core.js?v=b0cfb218bfb">
+  <link rel="preload" as="script" href="app.js?v=b0cfb218bfb">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1221,7 +1221,7 @@ html, body.m-body {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   /* 底部安全区由 .m-tabbar 负责，这里再加一次会让内容离 Home 条太远（双份留白） */
-  padding: 12px 14px 8px;
+  padding: 12px 14px 0;
 }
 /* 手机版隐藏桌面版的顶部 chip 条（已移到 .m-hud） */
 .m-app .topbar { display: none; }
@@ -1233,7 +1233,7 @@ html, body.m-body {
   grid-template-columns: repeat(6, 1fr);
   flex-direction: row !important;
   gap: 0 !important;
-  padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 2px 2px max(2px, calc(env(safe-area-inset-bottom, 0px) - 18px)) !important;
   border-top: 1px solid var(--line);
   background: var(--surface);
   position: relative;
@@ -1773,9 +1773,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b8e63ae0ead";</script>
-<script src="data-core.js?v=b8e63ae0ead"></script>
-<script src="app.js?v=b8e63ae0ead"></script>
+<script>window.__BUILD="b0cfb218bfb";</script>
+<script src="data-core.js?v=b0cfb218bfb"></script>
+<script src="app.js?v=b0cfb218bfb"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {

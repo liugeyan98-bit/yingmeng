@@ -2297,10 +2297,27 @@ VIEWS.settings = function () {
           '<button class="btn ghost" id="btnCheckUpdate">检查更新</button>' +
           '<span id="updMsg" style="font-size:12.5px;color:var(--text-3)"></span>' +
         "</div></div>" +
+      '<div class="field"><div class="lab"><b>屏幕适配</b><span id="fitInfo">正在测量…</span></div>' +
+        '<button class="btn ghost" id="btnFit">重新测量</button></div>' +
       '<div class="field"><div class="lab"><b>关于</b><span>EnglishPro 3.0 · 单文件离线应用 · 词库 ' + ALL_WORDS.length +
         " 词 / 语法 " + ALL_GRAMMAR.length + " 题 / 听力句 " + ALL_SENTENCES.length + " 条</span></div></div>" +
     "</div>";
 
+  (function fillFit() {
+    const el = document.getElementById("fitInfo");
+    if (!el) return;
+    const vv = window.visualViewport || {};
+    const cs = getComputedStyle(document.body);
+    el.textContent =
+      "innerH " + window.innerHeight +
+      " · 屏 " + (screen.height || "?") +
+      " · vvH " + (vv.height ? Math.round(vv.height) : "?") +
+      " · 顶安全区 " + (cs.paddingTop || "-") +
+      " · 底安全区 " + (getComputedStyle(document.documentElement).getPropertyValue("--sat") || "(未定义)") +
+      " · appH " + Math.round((document.getElementById("app") || { getBoundingClientRect: function () { return { height: 0 }; } }).getBoundingClientRect().height);
+    const b = document.getElementById("btnFit");
+    if (b) b.onclick = fillFit;
+  })();
   $("#setTheme").value = st.theme;
   $("#setGoal").value = String(st.goal);
   $("#setFont").value = st.fontSize || "lg";
@@ -4504,7 +4521,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b8e63ae0ead";
+const APP_BUILD = "b0cfb218bfb";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
