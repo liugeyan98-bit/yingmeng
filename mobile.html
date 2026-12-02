@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b0f8f906f15">
-  <link rel="preload" as="script" href="app.js?v=b0f8f906f15">
+<link rel="preload" as="script" href="data-core.js?v=bfc0b16286e">
+  <link rel="preload" as="script" href="app.js?v=bfc0b16286e">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1100,8 +1100,10 @@ html, body.m-body {
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
-  height: auto;
-  max-height: 100dvh;
+  /* iOS「添加到主屏幕」后 100dvh 会比实际可视区小，底部露出一条；
+     改用 JS 量出的 --app-h（window.innerHeight），并保留 100% 兜底 */
+  height: var(--app-h, 100%);
+  max-height: var(--app-h, 100%);
   min-height: 0;
   padding: 0;
   gap: 0;
@@ -1599,6 +1601,20 @@ html:not([data-theme="dark"]) .pill { color: #5F6B88; }
 .ai-banner-b { flex: 1 1 200px; min-width: 0; }
 .ai-banner-b b { display: block; font-size: 15px; margin-bottom: 4px; }
 .ai-banner-b span { display: block; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+/* ---------- 视口兜底（iPhone 独立模式底部露白） ---------- */
+html, body { height: 100%; }
+body.m-body {
+  overflow: hidden;
+  background: var(--surface);
+  margin: 0;
+}
+body.m-body #app.m-app { inset: 0; }
+/* 底部再兜一层：Tab 背景延伸到屏幕最底，避免露出页面底色 */
+body.m-body .m-tabbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+  height: env(safe-area-inset-bottom, 0px); background: var(--surface);
+}
+.m-tabbar { padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important; }
 </style>
 </head>
 <body class="m-body">
@@ -1743,9 +1759,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b0f8f906f15";</script>
-<script src="data-core.js?v=b0f8f906f15"></script>
-<script src="app.js?v=b0f8f906f15"></script>
+<script>window.__BUILD="bfc0b16286e";</script>
+<script src="data-core.js?v=bfc0b16286e"></script>
+<script src="app.js?v=bfc0b16286e"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
@@ -1777,6 +1793,18 @@ setTimeout(function () {
    ===================================================================== */
 
 (function () {
+  /* 把真实可视高度写进 CSS 变量：iOS 独立模式用 100dvh 会在底部留一条白边 */
+  function syncAppH() {
+    try {
+      var h = window.innerHeight || (window.visualViewport && window.visualViewport.height);
+      if (h) document.documentElement.style.setProperty("--app-h", h + "px");
+    } catch (e) {}
+  }
+  syncAppH();
+  window.addEventListener("resize", syncAppH);
+  window.addEventListener("orientationchange", function () { setTimeout(syncAppH, 120); setTimeout(syncAppH, 400); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", syncAppH);
+  document.addEventListener("DOMContentLoaded", syncAppH);
   var sheet = document.getElementById("mSheet");
   var mask = document.getElementById("mSheetMask");
   var moreBtn = document.getElementById("mMore");
