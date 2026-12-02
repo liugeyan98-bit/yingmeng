@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b5e1febff05";
+const APP_BUILD = "b64ebd31166";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -50180,6 +50180,43 @@ const AI_PROVIDERS = {
   }
 };
 
+/* 每个厂商「怎么领 Key」的具体步骤：直接写进界面，用户不用去猜 */
+const AI_KEY_STEPS = {
+  siliconflow: [
+    "打开 cloud.siliconflow.cn，用手机号注册并登录",
+    "左侧菜单「API 密钥」→「新建 API 密钥」→ 复制那串 sk- 开头的字符",
+    "回到这里粘贴 → 点「保存」→ 点「测试连通」，看到“连通成功”即可"
+  ],
+  dashscope: [
+    "用阿里云账号登录 bailian.console.aliyun.com（需实名，支付宝可秒过）",
+    "右上角「API-KEY」→「创建我的 API-KEY」→ 复制",
+    "回到这里粘贴 →「保存」→「测试连通」",
+    "免费额度：每个模型 100 万 tokens，够练很久"
+  ],
+  ark: [
+    "登录 console.volcengine.com/ark，开通「火山方舟」",
+    "左侧「API Key 管理」→ 创建 API Key → 复制",
+    "「在线推理」里创建推理接入点，把接入点 ID（ep- 开头）填到下面「模型」输入框",
+    "回到这里粘贴 Key →「保存」→「测试连通」"
+  ],
+  deepseek: [
+    "打开 platform.deepseek.com，手机号注册",
+    "左侧「API keys」→「创建 API key」→ 复制",
+    "充值 1 元起（按量计费，一次对话不到一分钱）",
+    "回到这里粘贴 →「保存」→「测试连通」"
+  ],
+  zhipu: [
+    "打开 open.bigmodel.cn 注册",
+    "控制台 →「API Keys」→ 复制",
+    "⚠️ 智谱接口不允许浏览器直连，网页版会一直失败；建议改用「硅基流动」或「阿里云百炼」"
+  ],
+  custom: [
+    "填接口地址：形如 https://xxx/v1（必须 OpenAI 兼容）",
+    "填模型名：如 gpt-4o-mini、qwen-plus",
+    "粘贴 Key →「保存」→「测试连通」"
+  ]
+};
+
 const AI = {
   busy: false,
   webllm: null,
@@ -50705,6 +50742,21 @@ function aiScriptReply(scene, text) {
 }
 
 /* ---------------- 领证图文引导（30 秒闭环） ---------------- */
+/* 领 Key 的分步说明：直接写在设置卡片里，选哪家就显示哪家的步骤 */
+function aiStepsHtml(provider) {
+  const steps = AI_KEY_STEPS[provider] || AI_KEY_STEPS.siliconflow;
+  const prov = AI_PROVIDERS[provider] || AI_PROVIDERS.siliconflow;
+  return '<div class="ai-keybox" style="margin-top:10px">' +
+    '<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
+      '<b style="font-size:13px">怎么领「' + esc(prov.name) + '」的免费 Key</b>' +
+      (prov.keyUrl ? '<a class="btn ghost" href="' + prov.keyUrl + '" target="_blank" rel="noopener" style="padding:6px 10px;font-size:12px">打开注册页 ↗</a>' : "") +
+    "</div>" +
+    '<ol class="ai-steplist">' +
+      steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") +
+    "</ol>" +
+    '<div style="font-size:11.5px;color:var(--text-3);margin-top:6px">Key 只存在这台设备本地，请求直连厂商服务器，不经过任何中转。</div>' +
+  "</div>";
+}
 function aiGuideHtml() {
   const cfg = aiCfg();
   const prov = AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.zhipu;
@@ -50726,7 +50778,11 @@ function aiGuideHtml() {
       '<p style="font-size:13px;line-height:1.7;color:var(--text-2);margin:8px 0 4px">' +
         "以「" + esc(prov.name) + "」为例，三个动作就够：注册 → 复制 → 粘回来。" +
         '<a href="' + (prov.keyUrl || "#") + '" target="_blank" rel="noopener" style="margin-left:6px">打开注册页 ↗</a></p>' +
-      step(1, "注册账号", "手机号或邮箱都能注册，不用实名、不用付费。", bar +
+      '<div class="ai-keybox" style="margin-top:10px"><b style="font-size:13px">按顺序做这三步</b>' +
+        '<ol class="ai-steplist">' +
+          (AI_KEY_STEPS[cfg.provider] || AI_KEY_STEPS.siliconflow).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") +
+        "</ol></div>" +
+      step(1, "注册账号", "手机号或邮箱都能注册。", bar +
         '<div class="ai-shot-body">' +
           '<div class="ai-shot-line w70"></div><div class="ai-shot-line w50"></div>' +
           '<div class="ai-shot-btn">注册 / 登录</div>' +
@@ -50853,6 +50909,7 @@ VIEWS.ai = function () {
     '<label class="row" style="gap:8px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--text-2)">' +
       '<input type="checkbox" id="aiKeySession" style="width:auto"' + (aiKeyIsSessionOnly() ? " checked" : "") + '>' +
       "<span>只本次会话保存（关掉页面就要重填，更安全）</span></label>" +
+    aiStepsHtml(cfg.provider) +
     '<div style="font-size:12.5px;color:var(--text-3);margin-top:8px">' + esc(prov.note || "") + " · " + esc(prov.hint || "") +
       (prov.keyUrl ? ' · <a href="' + prov.keyUrl + '" target="_blank" rel="noopener">去领</a>' : "") + "</div>" +
     '<div id="aiMsg" style="font-size:12.5px;color:var(--text-3);margin-top:6px"></div>' +
