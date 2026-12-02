@@ -1582,6 +1582,8 @@ function ensureReading(next) {
 /* 返回：安卓返回键与页面返回都走这里。返回 true = 页面已处理；false = 交给原生退出 */
 window.epBack = function () {
   try {
+    var ls = document.getElementById("lesson");
+    if (ls && ls.classList.contains("on") && typeof closeLesson === "function") { closeLesson(); return true; }
     if (typeof CURRENT !== "undefined" && CURRENT === "quiz" && typeof QUIZ !== "undefined" && QUIZ.started) {
       QUIZ.started = false;
       if (typeof renderQuiz === "function") renderQuiz();
@@ -4563,7 +4565,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "be1363001cc";
+const APP_BUILD = "b096f943bef";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -5217,7 +5219,7 @@ function startLesson(unit, level, kind) {
   lessonRoot().classList.add("on");
   lessonRoot().innerHTML =
     '<div class="lesson-top">' +
-      '<button class="close" id="lsClose">✕</button>' +
+      '<button class="close" id="lsClose" aria-label="退出练习">✕ 退出</button>' +
       '<div class="progress" style="max-width:420px"><i id="lsBar"></i></div>' +
       '<div class="hearts" id="lsHearts"></div>' +
     "</div>" +

@@ -36,8 +36,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=be1363001cc">
-  <link rel="preload" as="script" href="app.js?v=be1363001cc">
+<link rel="preload" as="script" href="data-core.js?v=b096f943bef">
+  <link rel="preload" as="script" href="app.js?v=b096f943bef">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -439,10 +439,18 @@ select{padding:10px 13px;border-radius:14px;border:1.5px solid var(--line-2);bac
 #lesson{position:fixed;inset:0;z-index:80;display:none;background:var(--bg)}
 #lesson.on{display:flex;flex-direction:column}
 #lesson::before{content:"";position:absolute;inset:0;background:var(--bg-grad);pointer-events:none}
-.lesson-top{position:relative;display:flex;align-items:center;gap:16px;padding:18px 26px}
+/* iPhone 上 #lesson 是全屏浮层：顶部要让开状态栏/刘海，否则退出键被压在下面点不到 */
+.lesson-top{
+  position:relative;display:flex;align-items:center;gap:16px;
+  padding:calc(10px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) 10px calc(18px + env(safe-area-inset-left, 0px));
+}
 .lesson-top .close{
-  border:0;background:transparent;color:var(--text-3);font-size:20px;line-height:1;padding:6px 11px;border-radius:12px;
-  cursor:pointer;transition:.16s;font-weight:700;
+  border:0;background:var(--surface-2);color:var(--text);
+  font-size:18px;line-height:1;font-weight:700;
+  min-width:46px;min-height:46px;padding:0 14px;border-radius:14px;
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 0 var(--line-2);flex:none;
+  cursor:pointer;transition:.16s;
 }
 .lesson-top .close:hover{background:var(--surface-2);color:var(--text)}
 .lesson-top .hearts{font-size:15px;letter-spacing:4px;color:#fb7185}
@@ -453,7 +461,8 @@ select{padding:10px 13px;border-radius:14px;border:1.5px solid var(--line-2);bac
 .lesson-prompt{font-size:clamp(24px,3.2vw,32px);font-weight:850;line-height:1.4;margin-bottom:24px;letter-spacing:-.4px}
 .lesson-prompt .phon{display:block;font-size:14px;font-weight:600;margin-top:7px}
 .lesson-foot{
-  position:relative;display:flex;align-items:center;gap:18px;padding:18px 26px;
+  position:relative;display:flex;align-items:center;gap:18px;
+  padding:18px calc(26px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(26px + env(safe-area-inset-left, 0px));
   border-top:1.5px solid var(--line);background:var(--surface);
 }
 .lesson-foot .verdict{flex:1;font-size:15px;font-weight:800}
@@ -1873,9 +1882,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="be1363001cc";</script>
-<script src="data-core.js?v=be1363001cc"></script>
-<script src="app.js?v=be1363001cc"></script>
+<script>window.__BUILD="b096f943bef";</script>
+<script src="data-core.js?v=b096f943bef"></script>
+<script src="app.js?v=b096f943bef"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
