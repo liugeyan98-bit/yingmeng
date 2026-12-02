@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b035d1a5931">
-  <link rel="preload" as="script" href="app.js?v=b035d1a5931">
+<link rel="preload" as="script" href="data-core.js?v=b63ada9b0b6">
+  <link rel="preload" as="script" href="app.js?v=b63ada9b0b6">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1061,6 +1061,18 @@ html:not([data-theme="dark"]) .pill { color: #5F6B88; }
 }
 .ai-steplist li { margin: 2px 0; }
 .ai-steplist li::marker { color: var(--accent); font-weight: 700; }
+/* ---------- AI 页顶部引导横幅 ---------- */
+.ai-banner {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px;
+  margin: 12px 0 4px; padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 6px 18px rgba(45, 140, 255, .10);
+}
+.ai-banner-ic { font-size: 26px; line-height: 1; flex: 0 0 auto; }
+.ai-banner-b { flex: 1 1 200px; min-width: 0; }
+.ai-banner-b b { display: block; font-size: 15px; margin-bottom: 4px; }
+.ai-banner-b span { display: block; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
 
 /* ===== 手机版样式 ===== */
 /* =====================================================================
@@ -1575,6 +1587,18 @@ html:not([data-theme="dark"]) .pill { color: #5F6B88; }
 }
 .ai-steplist li { margin: 2px 0; }
 .ai-steplist li::marker { color: var(--accent); font-weight: 700; }
+/* ---------- AI 页顶部引导横幅 ---------- */
+.ai-banner {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px;
+  margin: 12px 0 4px; padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 6px 18px rgba(45, 140, 255, .10);
+}
+.ai-banner-ic { font-size: 26px; line-height: 1; flex: 0 0 auto; }
+.ai-banner-b { flex: 1 1 200px; min-width: 0; }
+.ai-banner-b b { display: block; font-size: 15px; margin-bottom: 4px; }
+.ai-banner-b span { display: block; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
 </style>
 </head>
 <body class="m-body">
@@ -1719,9 +1743,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b035d1a5931";</script>
-<script src="data-core.js?v=b035d1a5931"></script>
-<script src="app.js?v=b035d1a5931"></script>
+<script>window.__BUILD="b63ada9b0b6";</script>
+<script src="data-core.js?v=b63ada9b0b6"></script>
+<script src="app.js?v=b63ada9b0b6"></script>
 <script>
 
 </script>

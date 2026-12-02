@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b035d1a5931";
+const APP_BUILD = "b63ada9b0b6";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -50890,9 +50890,22 @@ VIEWS.ai = function () {
   const cfg = aiCfg();
   const prov = AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.zhipu;
 
+  const bannerHtml = cfg.key ? "" :
+    '<div class="ai-banner" id="aiBanner">' +
+      '<div class="ai-banner-ic">🎫</div>' +
+      '<div class="ai-banner-b">' +
+        '<b>想让它真的跟你聊？领一张免费通行证</b>' +
+        '<span>大厂送免费额度，0 元、不用实名（百炼需实名）。Key 只存在你手机里。</span>' +
+      "</div>" +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">' +
+        '<button class="btn primary" id="aiBannerGuide">看步骤（30 秒）</button>' +
+        '<button class="btn ghost" id="aiBannerPaste">我已有 Key</button>' +
+      "</div>" +
+    "</div>";
   let html = '<h2 class="vt">AI 口语对练</h2>' +
     '<p class="vs">开口就说。先挑一个情景练三轮，需要自由聊天再领「免费通行证」。' +
     '<span class="pill" style="margin-left:8px">' + kind + "</span></p>" +
+    bannerHtml +
     '<div class="row" id="aiScenes" style="gap:8px;flex-wrap:wrap;margin:12px 0">' +
       AI_SCENES.map(function (s) {
         return '<button class="pill" data-scene="' + s.id + '" style="' +
@@ -50900,6 +50913,7 @@ VIEWS.ai = function () {
           s.icon + " " + esc(s.title) + "</button>";
       }).join("") +
     "</div>";
+
 
   /* 对话区 */
   html += '<div class="card" id="aiChatCard">';
@@ -51038,6 +51052,15 @@ VIEWS.ai = function () {
     aiMsg("测试中…", false);
     aiTestConnection().then(function (t) { aiMsg("连通成功：" + t, true); })
       .catch(function (e) { aiMsg("失败：" + aiErrText(e, aiCfg().provider), false); });
+  });
+  const bannerGuide = document.getElementById("aiBannerGuide");
+  if (bannerGuide) bannerGuide.addEventListener("click", aiOpenGuide);
+  const bannerPaste = document.getElementById("aiBannerPaste");
+  if (bannerPaste) bannerPaste.addEventListener("click", function () {
+    const box = document.getElementById("aiUpgrade");
+    if (box) box.scrollIntoView({ block: "center", behavior: "smooth" });
+    const k = document.getElementById("aiKey");
+    if (k) setTimeout(function () { try { k.focus(); } catch (e) {} }, 320);
   });
   const guideBtn = document.getElementById("aiGuide");
   if (guideBtn) guideBtn.addEventListener("click", function () { aiOpenGuide(); });
