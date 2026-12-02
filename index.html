@@ -1,11 +1,34 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
+<script>
+/* tablet-route: 平板（iPad / 安卓平板）统一走手机版布局，避免出现「桌面侧栏挤在平板上」 */
+(function () {
+  try {
+    var q = location.search || "";
+    if (/[?&]desk=1/.test(q)) { try { localStorage.setItem("ep.force.desktop", "1"); } catch (e) {} }
+    if (/[?&]phone=1/.test(q)) { try { localStorage.removeItem("ep.force.desktop"); } catch (e) {} }
+    if (location.pathname.indexOf("mobile.html") >= 0) return;          // 已经在手机版
+    var forceDesk = false;
+    try { forceDesk = localStorage.getItem("ep.force.desktop") === "1"; } catch (e) {}
+    if (forceDesk) return;
+
+    var ua = navigator.userAgent || "";
+    var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    var touch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 1;
+    var iPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch);
+    var andPad = /Android/.test(ua) && !/Mobile/.test(ua);
+    var sw = Math.min(screen.width || 0, screen.height || 0);
+    var tablet = iPad || andPad || (coarse && touch && sw >= 600 && sw <= 1100);
+    if (tablet) location.replace("./mobile.html" + location.hash);
+  } catch (e) {}
+})();
+</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-<link rel="preload" as="script" href="data-core.js?v=b8b95d5cf8d">
-  <link rel="preload" as="script" href="app.js?v=b8b95d5cf8d">
+<link rel="preload" as="script" href="data-core.js?v=b350110a3d4">
+  <link rel="preload" as="script" href="app.js?v=b350110a3d4">
   <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1223,9 +1246,9 @@ setTimeout(function () {
 <div id="toast"></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script>window.__BUILD="b8b95d5cf8d";</script>
-<script src="data-core.js?v=b8b95d5cf8d"></script>
-<script src="app.js?v=b8b95d5cf8d"></script>
+<script>window.__BUILD="b350110a3d4";</script>
+<script src="data-core.js?v=b350110a3d4"></script>
+<script src="app.js?v=b350110a3d4"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {

@@ -1,12 +1,35 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
+<script>
+/* tablet-route: 平板（iPad / 安卓平板）统一走手机版布局，避免出现「桌面侧栏挤在平板上」 */
+(function () {
+  try {
+    var q = location.search || "";
+    if (/[?&]desk=1/.test(q)) { try { localStorage.setItem("ep.force.desktop", "1"); } catch (e) {} }
+    if (/[?&]phone=1/.test(q)) { try { localStorage.removeItem("ep.force.desktop"); } catch (e) {} }
+    if (location.pathname.indexOf("mobile.html") >= 0) return;          // 已经在手机版
+    var forceDesk = false;
+    try { forceDesk = localStorage.getItem("ep.force.desktop") === "1"; } catch (e) {}
+    if (forceDesk) return;
+
+    var ua = navigator.userAgent || "";
+    var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    var touch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 1;
+    var iPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch);
+    var andPad = /Android/.test(ua) && !/Mobile/.test(ua);
+    var sw = Math.min(screen.width || 0, screen.height || 0);
+    var tablet = iPad || andPad || (coarse && touch && sw >= 600 && sw <= 1100);
+    if (tablet) location.replace("./mobile.html" + location.hash);
+  } catch (e) {}
+})();
+</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b8b95d5cf8d">
-  <link rel="preload" as="script" href="app.js?v=b8b95d5cf8d">
+<link rel="preload" as="script" href="data-core.js?v=b350110a3d4">
+  <link rel="preload" as="script" href="app.js?v=b350110a3d4">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1629,6 +1652,41 @@ body.m-body::after {
   content: ""; position: fixed; left: 0; right: 0; bottom: 0;
   height: 0; background: transparent;
 }
+/* ---------- 平板适配（iPad / 安卓平板走手机版布局） ----------
+   手机版在平板上直接拉伸会很怪：内容条太宽、Tab 图标离太远。
+   这里把内容收进 720px 居中的一列，Tab 也跟着居中。 */
+@media (min-width: 700px) {
+  body.m-body #app.m-app #stage {
+    padding-left: calc(50% - 360px + 14px);
+    padding-right: calc(50% - 360px + 14px);
+  }
+  body.m-body #app.m-app .m-head {
+    padding-left: calc(50% - 360px + 12px);
+    padding-right: calc(50% - 360px + 12px);
+  }
+  body.m-body #app.m-app .m-tabbar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-left: calc(50% - 360px + 8px) !important;
+    padding-right: calc(50% - 360px + 8px) !important;
+  }
+  /* 平板上卡片可以两列排，省得一条条往下滚 */
+  body.m-body #app.m-app .m-quick { grid-template-columns: repeat(4, 1fr); }
+}
+/* 横屏平板：内容更宽一点 */
+@media (min-width: 1000px) {
+  body.m-body #app.m-app #stage {
+    padding-left: calc(50% - 460px + 16px);
+    padding-right: calc(50% - 460px + 16px);
+  }
+  body.m-body #app.m-app .m-head {
+    padding-left: calc(50% - 460px + 14px);
+    padding-right: calc(50% - 460px + 14px);
+  }
+  body.m-body #app.m-app .m-tabbar {
+    padding-left: calc(50% - 460px + 10px) !important;
+    padding-right: calc(50% - 460px + 10px) !important;
+  }
+}
 </style>
 </head>
 <body class="m-body">
@@ -1773,9 +1831,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b8b95d5cf8d";</script>
-<script src="data-core.js?v=b8b95d5cf8d"></script>
-<script src="app.js?v=b8b95d5cf8d"></script>
+<script>window.__BUILD="b350110a3d4";</script>
+<script src="data-core.js?v=b350110a3d4"></script>
+<script src="app.js?v=b350110a3d4"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
@@ -1919,6 +1977,8 @@ setTimeout(function () {
       var ua = navigator.userAgent || "";
       var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       if (!iOS) return;
+      /* 平板屏幕本来就够大，不需要这个手机引导 */
+      try { if (Math.min(screen.width, screen.height) >= 700) return; } catch (e) {}
       var standalone = navigator.standalone === true ||
         (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
       if (standalone) return;
