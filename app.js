@@ -4488,7 +4488,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bd3a5fe7778";
+const APP_BUILD = "bac539fd036";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -50132,15 +50132,15 @@ const AI_WEBLLM_FLAG = "ep.ai.webllm.on";
 const AI_PROVIDERS = {
   zhipu: {
     name: "智谱 GLM-4-Flash",
-    note: "永久免费额度，国内直连",
+    note: "免费但浏览器直连被网关挡（预检无 CORS），需自建中转",
     base: "https://open.bigmodel.cn/api/paas/v4",
     model: "glm-4-flash",
     keyUrl: "https://open.bigmodel.cn/",
     hint: "注册 → 控制台 → API Keys → 复制"
   },
   siliconflow: {
-    name: "硅基流动 SiliconFlow",
-    note: "注册送额度，多模型可选",
+    name: "硅基流动 SiliconFlow（推荐）",
+    note: "注册送额度，浏览器可直连",
     base: "https://api.siliconflow.cn/v1",
     model: "Qwen/Qwen2.5-7B-Instruct",
     keyUrl: "https://cloud.siliconflow.cn/",
@@ -50176,8 +50176,8 @@ const AI = {
 /* ---------------- 配置读写 ---------------- */
 function aiCfg() {
   const g = function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
-  const provider = g(AI_CFG_KEY, "zhipu");
-  const p = AI_PROVIDERS[provider] || AI_PROVIDERS.zhipu;
+  const provider = g(AI_CFG_KEY, "siliconflow");
+  const p = AI_PROVIDERS[provider] || AI_PROVIDERS.siliconflow;
   return {
     provider: provider,
     key: aiKeyRead(),
