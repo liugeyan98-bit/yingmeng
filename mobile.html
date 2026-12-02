@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b63ada9b0b6">
-  <link rel="preload" as="script" href="app.js?v=b63ada9b0b6">
+<link rel="preload" as="script" href="data-core.js?v=bbdf4327e34">
+  <link rel="preload" as="script" href="app.js?v=bbdf4327e34">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1743,9 +1743,36 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b63ada9b0b6";</script>
-<script src="data-core.js?v=b63ada9b0b6"></script>
-<script src="app.js?v=b63ada9b0b6"></script>
+<script>window.__BUILD="bbdf4327e34";</script>
+<script src="data-core.js?v=bbdf4327e34"></script>
+<script src="app.js?v=bbdf4327e34"></script>
+<script>
+/* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
+(function () {
+  var s = null;
+  function load() {
+    if (window.__readingLoaded) return Promise.resolve();
+    if (s) return s;
+    s = new Promise(function (res) {
+      var el = document.createElement("script");
+      el.src = "data-reading.js?v=" + (window.__BUILD || "");
+      el.async = true;
+      el.onload = function () { window.__readingLoaded = true; res(); };
+      el.onerror = function () { s = null; res(); };
+      document.body.appendChild(el);
+    });
+    return s;
+  }
+  window.loadReadingBundle = load;
+  /* 首屏跑完后空闲加载（阅读/写作/口语题库，1.3MB） */
+  var kick = function () {
+    var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 2500); };
+    idle(function () { setTimeout(load, 1200); });
+  };
+  if (document.readyState === "complete") kick();
+  else window.addEventListener("load", kick);
+})();
+</script>
 <script>
 
 </script>
