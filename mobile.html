@@ -28,8 +28,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b350110a3d4">
-  <link rel="preload" as="script" href="app.js?v=b350110a3d4">
+<link rel="preload" as="script" href="data-core.js?v=b1a597f9564">
+  <link rel="preload" as="script" href="app.js?v=b1a597f9564">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1831,9 +1831,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b350110a3d4";</script>
-<script src="data-core.js?v=b350110a3d4"></script>
-<script src="app.js?v=b350110a3d4"></script>
+<script>window.__BUILD="b1a597f9564";</script>
+<script src="data-core.js?v=b1a597f9564"></script>
+<script src="app.js?v=b1a597f9564"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
@@ -1865,6 +1865,26 @@ setTimeout(function () {
    ===================================================================== */
 
 (function () {
+  /* 底部兜底：量出 Tab 栏与应用底边之间还剩多少，把差值补进 Tab 的 padding，
+     无论系统给的可视区多高，Tab 白底都会一直铺到最底 */
+  function fitBottomBar() {
+    try {
+      var tab = document.querySelector(".m-tabbar");
+      var app = document.getElementById("app");
+      if (!tab || !app) return;
+      tab.style.paddingBottom = "";
+      var gap = Math.round(app.getBoundingClientRect().bottom - tab.getBoundingClientRect().bottom);
+      if (Math.abs(gap) <= 1) return;
+      var base = parseFloat(getComputedStyle(tab).paddingBottom) || 0;
+      tab.style.paddingBottom = Math.max(0, base + gap) + "px";
+    } catch (e) {}
+  }
+  window.fitBottomBar = fitBottomBar;
+  [0, 60, 300, 900, 2000].forEach(function (d) { setTimeout(fitBottomBar, d); });
+  window.addEventListener("resize", fitBottomBar);
+  window.addEventListener("orientationchange", function () { setTimeout(fitBottomBar, 200); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) fitBottomBar(); });
+
   /* 把真实可视高度写进 CSS 变量：iOS 独立模式用 100dvh 会在底部留一条白边 */
   function syncAppH() {
     try {
