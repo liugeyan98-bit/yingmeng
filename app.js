@@ -4569,7 +4569,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "ba31aca3994";
+const APP_BUILD = "b83143d50be";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8105,6 +8105,8 @@ const BILI = {
 };
 
 const BILI_PROXIES = [
+  /* 本地代理优先：自己电脑上跑 bili-tools/bili-proxy.mjs 时，用你的登录态取字幕 */
+  function (u) { return "http://127.0.0.1:8787/?u=" + encodeURIComponent(u); },
   function (u) { return u; },
   function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
   function (u) { return "https://corsproxy.io/?url=" + encodeURIComponent(u); },
@@ -8135,7 +8137,7 @@ function biliFetchJson(url, done, idx) {
       let j = null;
       try { j = JSON.parse(txt.replace(/^[^{[]*/, "")); } catch (e) {}
       if (j && (j.code === 0 || j.code === undefined)) {
-        BILI.usingProxy = i === 0 ? "直连" : "代理" + i;
+        BILI.usingProxy = i === 0 ? "本地代理" : (i === 1 ? "直连" : "代理" + (i - 1));
         done(null, j);
       } else {
         biliFetchJson(url, done, i + 1);
@@ -8176,22 +8178,38 @@ function biliLoad(url) {
         VIEWS.bili();
         return;
       }
-      const first = list[0];
+      /* 有英文字幕轨就优先用英文（学英语的场景） */
+      const first = list.find(function (s) { return /^en/i.test(s.lan || ""); }) || list[0];
       const raw = first.subtitle_url || "";
       const su = raw.indexOf("//") === 0 ? "https:" + raw : raw;
       biliFetchJson(su, function (e3, j3) {
         BILI.busy = false;
-        const body = (j3 && j3.body) || [];
-        if (!body.length) {
-          BILI.msg = "字幕是空的，换一个视频试试。";
+        let body = (j3 && j3.body) || [];
+        const applyBody = function () {
+          BILI.subs = body.map(function (x) {
+            return { from: x.from || 0, to: x.to || 0, content: String(x.content || "").trim() };
+          }).filter(function (x) { return x.content; });
+          BILI.msg = "已取到 " + BILI.subs.length + " 句字幕（" + BILI.usingProxy + "）";
           VIEWS.bili();
-          return;
-        }
-        BILI.subs = body.map(function (x) {
-          return { from: x.from || 0, to: x.to || 0, content: String(x.content || "").trim() };
-        }).filter(function (x) { return x.content; });
-        BILI.msg = "已取到 " + BILI.subs.length + " 句字幕（" + BILI.usingProxy + "）";
-        VIEWS.bili();
+        };
+        if (body.length) { applyBody(); return; }
+        /* 直连字幕文件失败时，交给本地代理整体取一遍（它会带登录态并挑英文轨） */
+        fetch("http://127.0.0.1:8787/sub?bvid=" + encodeURIComponent(BILI.bvid) + "&lang=en")
+          .then(function (r) { return r.json(); })
+          .then(function (k) {
+            body = (k && k.body) || [];
+            if (!body.length) {
+              BILI.msg = "字幕是空的，换一个视频试试。";
+              VIEWS.bili();
+              return;
+            }
+            BILI.usingProxy = "本地代理";
+            applyBody();
+          })
+          .catch(function () {
+            BILI.msg = "字幕是空的，换一个视频试试。";
+            VIEWS.bili();
+          });
       });
     });
   });
@@ -8215,6 +8233,24 @@ function biliLineHtml(text, idx) {
   return out;
 }
 
+
+/* 示例字幕：不依赖 B 站接口，用来演示「字幕 → 精读 → 点词」的完整流程 */
+const BILI_DEMO = [
+  "Reading is not a test of memory. It is a conversation with the writer.",
+  "The more you read, the more you notice about how sentences are built.",
+  "Vocabulary grows faster when you meet words in context, not in a list.",
+  "So instead of memorising, try to spend twenty minutes reading every day.",
+  "Listening does the same thing for the rhythm and stress of the language."
+];
+function biliDemoLoad() {
+  BILI.title = "示例：为什么阅读比背单词有效";
+  BILI.bvid = "";
+  BILI.subs = BILI_DEMO.map(function (s, i) {
+    return { t0: i * 4, content: s };
+  });
+  BILI.msg = "已载入示例字幕（5 句）。点「字幕转精读」看效果。";
+  VIEWS.bili();
+}
 VIEWS.bili = function () {
   const root = document.getElementById("view-bili");
   if (!root) return;
@@ -8224,6 +8260,7 @@ VIEWS.bili = function () {
       '<div class="row" style="gap:8px;flex-wrap:wrap">' +
         '<button class="btn primary" id="biliGo"' + (BILI.busy ? " disabled" : "") + ">" + (BILI.busy ? "抓取中…" : "取字幕") + "</button>" +
         '<button class="btn ghost" id="biliToReader">字幕转精读</button>' +
+        '<button class="btn ghost" id="biliDemo">载入示例字幕</button>' +
         '<button class="btn ghost" id="biliClear">清空</button>' +
       "</div>" +
       (BILI.msg ? '<div style="font-size:12.5px;color:var(--text-3)">' + esc(BILI.msg) + "</div>" : "") +
@@ -8277,7 +8314,9 @@ function biliBind() {
     READER.msg = "已从 B 站字幕导入 " + READER.sentences.length + " 句";
     go("reader");
   });
-  const cl = document.getElementById("biliClear");
+  const demoBtn = document.getElementById("biliDemo");
+  if (demoBtn) demoBtn.addEventListener("click", function () { biliDemoLoad(); });
+    const cl = document.getElementById("biliClear");
   if (cl) cl.addEventListener("click", function () {
     BILI.bvid = ""; BILI.title = ""; BILI.subs = []; BILI.msg = ""; BILI.sel = -1; BILI.word = "";
     VIEWS.bili();
