@@ -1531,7 +1531,7 @@ const VIEW_META = {
   path: "学习路径", dash: "总览", cards: "单词卡", quiz: "词汇测验", spell: "拼写",
   listen: "听力", grammar: "语法", collo: "搭配", ielts: "雅思 9 分",
   output: "输出训练", shop: "商店", vocab: "生词本", settings: "设置", review: "复盘", mock: "整卷模考", writing: "写作批改", reading: "阅读", dialogue: "听力对话", wordlist: "考试词表", speech: "口语测评",
-  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", bili: "B站精读", exam: "AI 出卷", media: "音视频精读", ai: "AI 对练"
+  roots: "词根", shadow: "跟读", scan: "拍照识卷", reader: "精读", bili: "B站精读", exam: "AI 出卷", media: "音视频精读", ai: "AI 对练", pro: "会员与邀请"
 };
 const VIEW_ORDER = ["path", "dash", "review", "cards", "quiz", "spell", "listen", "reading", "scan", "dialogue", "speech", "grammar", "collo", "ielts", "mock", "writing"];
 const KEY_VIEWS = ["path", "dash", "cards", "quiz", "spell", "listen", "grammar", "collo", "ielts"];
@@ -2222,6 +2222,7 @@ VIEWS.settings = function () {
   const st = S.settings;
   $("#view-settings").innerHTML =
     '<h2 class="vt">设置</h2><p class="vs">所有设置即时生效，存在本机 localStorage。</p>' +
+    (typeof entIsPro === "function" ? '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px">' + '<div><b style="font-size:14.5px">' + (entIsPro() ? '会员 · 剩 ' + entDaysLeft() + ' 天' : '免费版') + '</b>' + '<div style="font-size:12.5px;color:var(--text-3);margin-top:2px">邀请朋友双方各得 7 天 · 支持兑换码</div></div>' + '<button class="btn ghost" id="setPro">会员与邀请</button></div>' : '') +
     '<div class="card">' +
       '<div class="field"><div class="lab"><b>主题</b><span>深色适合晚上背词，浅色适合白天</span></div>' +
         '<select id="setTheme"><option value="dark">深色</option><option value="light">浅色</option></select></div>' +
@@ -2774,6 +2775,397 @@ function importData() {
     if (host && !host.querySelector(".m-quick")) inject();
   }, 1500);
 })();
+
+/* ---------- entitlement.js ---------- */
+/* ---------- 会员 / 兑换码 / 邀请（本地优先，离线可用） ---------- */
+
+const ENT_KEY = "ep.ent.v1";
+const ENT_SALT = "ym-2026-ent-9f3a";           /* 校验用盐：只影响“防手改”，不是安全边界 */
+const ENT_QUOTA = {
+  ai: { limit: 3, period: "month", label: "AI 出卷" },
+  ocr: { limit: 1, period: "day", label: "拍照识卷" },
+  asr: { limit: 5, period: "day", label: "音视频转写（分钟）" }
+};
+const ENT_API = "https://yingmeng.pages.dev";
+
+let ENT = null;
+
+function entHash(s) {
+  let h = 2166136261;
+  const str = ENT_SALT + "|" + String(s);
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  return h.toString(36).slice(0, 6);
+}
+
+function entRand(n) {
+  const abc = "abcdefghjk233456789";
+  let s = "";
+  for (let i = 0; i < n; i++) s += abc[Math.floor(Math.random() * abc.length)];
+  return s;
+}
+
+function entNow() { return Date.now(); }
+function entDayKey() { return new Date().toISOString().slice(0, 10); }
+function entMonthKey() { return new Date().toISOString().slice(0, 7); }
+
+function entLoad() {
+  if (ENT) return ENT;
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(ENT_KEY) || "null"); } catch (e) {}
+  const base = {
+    v: 1,
+    installId: "",
+    tier: "free",          /* free | trial | pro */
+    until: 0,
+    since: 0,
+    invitedBy: "",
+    inviteCount: 0,
+    receipts: [],          /* 已兑换的回执码（去重） */
+    claimedInvite: false,
+    quota: {},             /* { ai: {k:'2026-12', n:0}, ocr:{...} } */
+    log: []
+  };
+  ENT = Object.assign(base, raw || {});
+  if (!ENT.installId) {
+    ENT.installId = entRand(8);
+    entSave();
+  }
+  return ENT;
+}
+
+function entSave() {
+  try { localStorage.setItem(ENT_KEY, JSON.stringify(ENT)); } catch (e) {}
+}
+
+function entDaysLeft() {
+  entLoad();
+  if (!ENT.until) return 0;
+  const ms = ENT.until - entNow();
+  return ms > 0 ? Math.ceil(ms / 86400000) : 0;
+}
+
+function entIsPro() {
+  entLoad();
+  return (ENT.tier === "pro" || ENT.tier === "trial") && entDaysLeft() > 0;
+}
+
+function entGrant(days, source, note) {
+  entLoad();
+  const base = Math.max(entNow(), ENT.until || 0);
+  ENT.until = base + days * 86400000;
+  if (ENT.tier === "free") ENT.tier = "trial";
+  if (!ENT.since) ENT.since = entNow();
+  ENT.log.unshift({ t: entNow(), d: days, s: source || "manual", n: note || "" });
+  ENT.log = ENT.log.slice(0, 40);
+  entSave();
+}
+
+/* ---------- 额度 ---------- */
+function entBucket(feature) {
+  entLoad();
+  const q = ENT_QUOTA[feature];
+  if (!q) return { k: "", n: 0 };
+  const key = q.period === "month" ? entMonthKey() : entDayKey();
+  const cur = ENT.quota[feature] || { k: key, n: 0 };
+  if (cur.k !== key) return { k: key, n: 0 };
+  return cur;
+}
+
+function entLeft(feature) {
+  entLoad();
+  if (entIsPro()) return Infinity;
+  const q = ENT_QUOTA[feature];
+  if (!q) return Infinity;
+  const b = entBucket(feature);
+  return Math.max(0, q.limit - b.n);
+}
+
+function entSpend(feature, amount) {
+  entLoad();
+  if (entIsPro()) return;
+  const q = ENT_QUOTA[feature];
+  if (!q) return;
+  const b = entBucket(feature);
+  const add = amount || 1;
+  ENT.quota[feature] = { k: b.k, n: b.n + add };
+  entSave();
+}
+
+function entQuotaText(feature) {
+  const q = ENT_QUOTA[feature];
+  if (!q) return "";
+  if (entIsPro()) return q.label + "：不限";
+  const left = entLeft(feature);
+  return q.label + "：" + left + " / " + q.limit + "（" + (q.period === "month" ? "本月" : "今日") + "）";
+}
+
+/* ---------- 兑换码 / 邀请码 ---------- */
+/* 兑换码：YM1-<天数36进制>-<随机4>-<签名6> */
+function entMakeCode(days) {
+  const nonce = entRand(4);
+  const body = "YM1-" + days.toString(36) + "-" + nonce;
+  return body + "-" + entHash(body);
+}
+
+function entParseCode(code) {
+  const s = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
+  const m = s.match(/^YM1-([0-9A-Z]{1,4})-([A-Z0-9]{4})-([A-Z0-9]{6})$/);
+  if (!m) return null;
+  const body = "YM1-" + m[1].toLowerCase() + "-" + m[2].toLowerCase();
+  if (entHash(body) !== m[3].toLowerCase()) return null;
+  const days = parseInt(m[1], 36);
+  if (!days || days < 1 || days > 3650) return null;
+  return { days: days };
+}
+
+function entRedeem(code) {
+  entLoad();
+  const p = entParseCode(code);
+  if (!p) return { ok: false, msg: "兑换码格式不对，检查一下有没有漏字符" };
+  const used = (ENT.log || []).some(function (x) { return x.s === "code" && x.n === String(code).trim().toUpperCase(); });
+  if (used) return { ok: false, msg: "这个兑换码已经用过了" };
+  entGrant(p.days, "code", String(code).trim().toUpperCase());
+  return { ok: true, msg: "兑换成功，已加 " + p.days + " 天" };
+}
+
+/* 我的邀请码：INV-<installId8>-<签名4> */
+function entMyInvite() {
+  entLoad();
+  const id = ENT.installId;
+  return "INV-" + id.toUpperCase() + "-" + entHash("inv|" + id).slice(0, 4).toUpperCase();
+}
+
+function entParseInvite(code) {
+  const s = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
+  const m = s.match(/^INV-([A-Z0-9]{8})-([A-Z0-9]{4})$/);
+  if (!m) return null;
+  if (entHash("inv|" + m[1].toLowerCase()).slice(0, 4).toUpperCase() !== m[2]) return null;
+  return { id: m[1].toLowerCase() };
+}
+
+/* 新用户：填别人的邀请码 → 自己得 7 天，并生成回执码给邀请人 */
+function entClaimInvite(code) {
+  entLoad();
+  const p = entParseInvite(code);
+  if (!p) return { ok: false, msg: "邀请码不对" };
+  if (p.id === ENT.installId) return { ok: false, msg: "不能填自己的邀请码" };
+  if (ENT.claimedInvite) return { ok: false, msg: "已经用过邀请码了（每人一次）" };
+  ENT.claimedInvite = true;
+  ENT.invitedBy = p.id;
+  entGrant(7, "invite-in", p.id);
+  entSave();
+  entReportClaim(p.id);            /* 有网就顺便上报，邀请人下次打开自动到账 */
+  return { ok: true, msg: "已得到 7 天会员", receipt: entMakeReceipt(p.id) };
+}
+
+/* 回执码：给邀请人，邀请人填了得 7 天（没网时的兜底） */
+function entMakeReceipt(inviterId) {
+  entLoad();
+  const body = "RC-" + inviterId.toUpperCase() + "-" + ENT.installId.toUpperCase();
+  return body + "-" + entHash("rc|" + inviterId + "|" + ENT.installId).slice(0, 6).toUpperCase();
+}
+
+function entUseReceipt(code) {
+  entLoad();
+  const s = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
+  const m = s.match(/^RC-([A-Z0-9]{8})-([A-Z0-9]{8})-([A-Z0-9]{6})$/);
+  if (!m) return { ok: false, msg: "回执码不对" };
+  if (m[1].toLowerCase() !== ENT.installId) return { ok: false, msg: "这个回执不是给你的" };
+  if (entHash("rc|" + m[1].toLowerCase() + "|" + m[2].toLowerCase()).slice(0, 6).toUpperCase() !== m[3]) {
+    return { ok: false, msg: "回执码校验失败" };
+  }
+  if (ENT.receipts.indexOf(m[2]) >= 0) return { ok: false, msg: "这个回执已经用过了" };
+  ENT.receipts.push(m[2]);
+  ENT.inviteCount = (ENT.inviteCount || 0) + 1;
+  entGrant(7, "invite-out", m[2]);
+  entSave();
+  return { ok: true, msg: "邀请成功，你获得 7 天会员" };
+}
+
+/* 上报 / 查询（有服务器就自动到账，没有也不影响上面的离线流程） */
+function entReportClaim(inviterId) {
+  entLoad();
+  try {
+    fetch(ENT_API + "/api/invite/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ inviter: inviterId, claimed: ENT.installId })
+    }).catch(function () {});
+  } catch (e) {}
+}
+
+let entSyncing = false;
+function entSyncInvites() {
+  entLoad();
+  if (entSyncing) return;
+  entSyncing = true;
+  const me = ENT.installId;
+  fetch(ENT_API + "/api/invite/status?code=" + encodeURIComponent(me))
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      const n = (j && j.count) || 0;
+      const paid = ENT.inviteCount || 0;
+      if (n > paid) {
+        ENT.inviteCount = n;
+        entGrant((n - paid) * 7, "invite-online", "server:" + n);
+        entSave();
+        if (typeof VIEWS !== "undefined" && VIEWS.pro && S && S.view === "pro") VIEWS.pro();
+      }
+    })
+    .catch(function () {})
+    .then(function () { entSyncing = false; });
+}
+
+/* ---------- 软墙 ---------- */
+function entShowWall(feature) {
+  const q = ENT_QUOTA[feature] || { label: "该功能" };
+  const old = document.getElementById("entWall");
+  if (old) old.remove();
+  const div = document.createElement("div");
+  div.id = "entWall";
+  div.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;"
+    + "background:rgba(8,12,20,.62);padding:18px";
+  div.innerHTML = '<div style="max-width:420px;width:100%;background:var(--surface,#fff);border-radius:18px;padding:20px;'
+    + 'box-shadow:0 24px 60px rgba(0,0,0,.35)">'
+    + '<div style="font-weight:800;font-size:18px;margin-bottom:8px">' + q.label + ' 的免费额度用完了</div>'
+    + '<div style="font-size:13.5px;line-height:1.7;color:var(--text-3,#6b7280)">'
+    + (q.period === "month" ? "免费版每月 " : "免费版每天 ") + q.limit + ' 次。'
+    + '你可以：填一张兑换码、或用朋友的邀请码换 7 天。</div>'
+    + '<div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">'
+    + '<button class="btn primary" id="entWallGo">去解锁</button>'
+    + '<button class="btn ghost" id="entWallClose">稍后再说</button>'
+    + '</div></div>';
+  document.body.appendChild(div);
+  div.addEventListener("click", function (e) {
+    if (e.target === div) div.remove();
+  });
+  const close = document.getElementById("entWallClose");
+  if (close) close.onclick = function () { div.remove(); };
+  const goBtn = document.getElementById("entWallGo");
+  if (goBtn) goBtn.onclick = function () { div.remove(); go("pro"); };
+}
+
+/* 统一闸门：返回 true=放行（已扣额度），false=拦下并弹窗 */
+function entPass(feature) {
+  if (entIsPro()) return true;
+  if (entLeft(feature) > 0) { entSpend(feature); return true; }
+  entShowWall(feature);
+  return false;
+}
+
+/* ---------- 会员页 ---------- */
+function entEnsureView() {
+  if (document.getElementById("view-pro")) return document.getElementById("view-pro");
+  const host = document.getElementById("stage") || document.body;
+  const sec = document.createElement("section");
+  sec.className = "view";
+  sec.id = "view-pro";
+  host.appendChild(sec);
+  return sec;
+}
+
+VIEWS.pro = function () {
+  entLoad();
+  const root = entEnsureView();
+  const pro = entIsPro();
+  const days = entDaysLeft();
+  const badge = pro ? (ENT.tier === "trial" ? "体验中" : "会员") : "免费版";
+  let html = '<div class="card"><div class="band-head"><b>会员与邀请</b><span class="pill">' + badge
+    + (pro ? " · 剩 " + days + " 天" : "") + '</span></div>';
+
+  html += '<div style="margin-top:12px;display:grid;gap:8px;font-size:13.5px;color:var(--text-3)">'
+    + '<div>' + entQuotaText("ai") + '</div>'
+    + '<div>' + entQuotaText("ocr") + '</div>'
+    + '<div>' + entQuotaText("asr") + '</div>'
+    + '</div>';
+
+  /* 邀请我的人 */
+  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">1. 填邀请码，双方各得 7 天</div>'
+    + (ENT.claimedInvite
+      ? '<div style="font-size:13px;color:var(--text-3)">已使用过邀请码（每人一次）</div>'
+      : '<div class="row" style="gap:8px;flex-wrap:wrap">'
+        + '<input id="entInvIn" placeholder="朋友的邀请码 INV-XXXXXXXX-XXXX" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
+        + '<button class="btn primary" id="entInvOk">领取 7 天</button>'
+        + '</div>')
+    + '<div id="entInvMsg" style="font-size:12.5px;color:var(--text-3);margin-top:6px"></div>'
+    + '</div>';
+
+  /* 我的邀请码 */
+  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">2. 把你的邀请码发给朋友</div>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'
+    + '<code id="entMine" style="font-size:15px;letter-spacing:.06em;padding:10px 12px;background:var(--bg-2,#f3f6ff);border-radius:10px">' + entMyInvite() + '</code>'
+    + '<button class="btn ghost" id="entCopy">复制</button>'
+    + '<button class="btn ghost" id="entShare">分享</button>'
+    + '</div>'
+    + '<div style="font-size:12.5px;color:var(--text-3);margin-top:8px">已邀请成功：' + (ENT.inviteCount || 0) + ' 人</div>'
+    + '<div style="margin-top:10px;font-size:13px;color:var(--text-3)">朋友填完邀请码会生成一个「回执码」，粘到下面你也能拿 7 天（没网时用这个）：</div>'
+    + '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">'
+    + '<input id="entRcIn" placeholder="回执码 RC-XXXXXXXX-XXXXXXXX-XXXXXX" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
+    + '<button class="btn ghost" id="entRcOk">兑换回执</button>'
+    + '</div>'
+    + '</div>';
+
+  /* 兑换码 */
+  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">3. 兑换码</div>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap">'
+    + '<input id="entCode" placeholder="YM1-XXXX-XXXX-XXXXXX" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
+    + '<button class="btn primary" id="entCodeOk">兑换</button>'
+    + '</div>'
+    + '<div id="entCodeMsg" style="font-size:12.5px;color:var(--text-3);margin-top:6px"></div>'
+    + '</div>';
+
+  html += '</div>';
+  root.innerHTML = html;
+
+  const invOk = document.getElementById("entInvOk");
+  if (invOk) invOk.onclick = function () {
+    const v = (document.getElementById("entInvIn") || {}).value || "";
+    const r = entClaimInvite(v);
+    document.getElementById("entInvMsg").textContent = r.msg + (r.receipt ? "｜回执码：" + r.receipt : "");
+    VIEWS.pro();
+  };
+  const copy = document.getElementById("entCopy");
+  if (copy) copy.onclick = function () {
+    const txt = entMyInvite();
+    try { navigator.clipboard.writeText(txt); } catch (e) {}
+    copy.textContent = "已复制";
+  };
+  const share = document.getElementById("entShare");
+  if (share) share.onclick = function () {
+    const txt = "我在用英梦背单词，填我的邀请码 " + entMyInvite() + " 双方各得 7 天：https://liugeyan98-bit.github.io/yingmeng/";
+    if (navigator.share) navigator.share({ text: txt }).catch(function () {});
+    else { try { navigator.clipboard.writeText(txt); share.textContent = "已复制"; } catch (e) {} }
+  };
+  const rcOk = document.getElementById("entRcOk");
+  if (rcOk) rcOk.onclick = function () {
+    const v = (document.getElementById("entRcIn") || {}).value || "";
+    const r = entUseReceipt(v);
+    alert(r.msg);
+    VIEWS.pro();
+  };
+  const codeOk = document.getElementById("entCodeOk");
+  if (codeOk) codeOk.onclick = function () {
+    const v = (document.getElementById("entCode") || {}).value || "";
+    const r = entRedeem(v);
+    document.getElementById("entCodeMsg").textContent = r.msg;
+    if (r.ok) VIEWS.pro();
+  };
+};
+
+/* 设置页里那个按钮：用委托绑定，避免每次重渲染重新绑 */
+document.addEventListener("click", function (e) {
+  const el = e.target;
+  if (el && el.id === "setPro") { go("pro"); }
+});
+
+/* 启动时顺手同步一次邀请结果（没网就跳过） */
+setTimeout(function () { try { entSyncInvites(); } catch (e) {} }, 4000);
 
 /* ---------- srs.js ---------- */
 /* =====================================================================
@@ -4569,7 +4961,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b83143d50be";
+const APP_BUILD = "b7544150605";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -7691,6 +8083,7 @@ function scanBind() {
   if (goBtn) {
     goBtn.addEventListener("click", function () {
       if (!SCAN.img || SCAN.busy) return;
+      if (typeof entPass === "function" && !entPass("ocr")) return;
       SCAN.busy = true;
       SCAN.msg = "正在加载识别引擎…";
       scanProgressOnly();
@@ -8566,6 +8959,7 @@ function examBind() {
   });
   const goBtn = document.getElementById("examGo");
   if (goBtn) goBtn.addEventListener("click", function () {
+  if (typeof entPass === "function" && !entPass("ai")) return;
     const text = (document.getElementById("examText") || {}).value || EXAM.text;
     if (text.trim().split(/\s+/).length < 40) { EXAM.msg = "文章太短：至少 40 词才能出卷（现在 " + text.trim().split(/\s+/).length + " 词）"; VIEWS.exam(); return; }
     EXAM.text = text;
