@@ -3141,18 +3141,18 @@ VIEWS.pro = function () {
   const pro = entIsPro();
   const days = entDaysLeft();
   const badge = ENT.permanent ? "永久会员" : (pro ? (ENT.tier === "trial" ? "体验中" : "会员") : "免费版");
-  let html = '<div class="card"><div class="band-head"><b>会员与邀请</b><span class="pill">' + badge
+  let html = '<div class="card" style="display:flex;flex-direction:column"><div class="band-head" style="order:0"><b>会员与邀请</b><span class="pill">' + badge
     + (ENT.permanent ? " · 永久" : (pro ? " · 剩 " + days + " 天" : "")) + '</span></div>';
 
-  html += '<div style="margin-top:12px;display:grid;gap:8px;font-size:13.5px;color:var(--text-3)">'
+  html += '<div style="order:0;margin-top:12px;display:grid;gap:8px;font-size:13.5px;color:var(--text-3)">'
     + '<div>' + entQuotaText("ai") + '</div>'
     + '<div>' + entQuotaText("ocr") + '</div>'
     + '<div>' + entQuotaText("asr") + '</div>'
     + '</div>';
 
   /* 邀请我的人 */
-  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
-    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">1. 填邀请码，双方各得 7 天</div>'
+  html += '<div id="secInvite" style="order:20;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">3. 邀请好友 · 填邀请码，双方各得 7 天</div>'
     + (ENT.claimedInvite
       ? '<div style="font-size:13px;color:var(--text-3)">已使用过邀请码（每人一次）</div>'
       : '<div class="row" style="gap:8px;flex-wrap:wrap">'
@@ -3163,7 +3163,7 @@ VIEWS.pro = function () {
     + '</div>';
 
   /* 我的邀请码 */
-  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+  html += '<div style="order:21;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
     + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">2. 把你的邀请码发给朋友</div>'
     + '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'
     + '<code id="entMine" style="font-size:15px;letter-spacing:.06em;padding:10px 12px;background:var(--bg-2,#f3f6ff);border-radius:10px">' + entMyInvite() + '</code>'
@@ -3179,8 +3179,8 @@ VIEWS.pro = function () {
     + '</div>';
 
   /* 兑换码 */
-  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
-    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">3. 兑换码</div>'
+  html += '<div id="secCode" style="order:10;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">2. 兑换码</div>'
     + '<div class="row" style="gap:8px;flex-wrap:wrap">'
     + '<input id="entCode" placeholder="YM1-XXXX-XXXX-XXXXXX" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
     + '<button class="btn primary" id="entCodeOk">兑换</button>'
@@ -3189,8 +3189,8 @@ VIEWS.pro = function () {
     + '</div>';
 
   /* 开通（收款页由云端 pay.json 驱动，换码不用发版） */
-  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
-    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">4. 直接开通</div>'
+  html += '<div id="secPay" style="order:1;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">1. 直接开通</div>'
     + '<div style="display:flex;align-items:baseline;gap:10px;margin:6px 0 4px">'
     + '<span style="font-size:34px;font-weight:800;color:var(--brand,#0ea5a4)">¥68</span>'
     + '<span style="font-size:15px;color:var(--text-3);text-decoration:line-through">¥108</span>'
@@ -5125,7 +5125,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bc4cc06b0c2";
+const APP_BUILD = "b83c25df8f0";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
