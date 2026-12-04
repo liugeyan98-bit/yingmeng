@@ -1,0 +1,11 @@
+﻿{
+  "updated": "2026-12-04",
+  "title": "开通会员",
+  "note": "付款后把订单号填到下面，会自动给你一张兑换码",
+  "channels": [
+    { "name": "微信收款码", "type": "qr", "src": "/pay/wx.png", "note": "转账后点下面的输入框填订单号" },
+    { "name": "支付宝", "type": "qr", "src": "/pay/ali.png" },
+    { "name": "爱发电（自动发货）", "type": "link", "url": "https://afdian.net/a/yingmeng" }
+  ],
+  "contact": "微信 liugeyan98（备注：英梦）"
+}
