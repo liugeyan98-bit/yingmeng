@@ -3226,7 +3226,7 @@ VIEWS.pro = function () {
         } else if (j && j.error === "pool-empty") {
           if (msg) msg.textContent = "码池暂时空了，把订单号发客服，人工发给你";
         } else {
-          if (msg) msg.textContent = "没查到这张订单，联系客服微信 liugeyan98";
+          if (msg) msg.textContent = "没查到这张订单，联系客服微信 LYG052121";
         }
       })
       .catch(function () { if (msg) msg.textContent = "网络不通，稍后再试或直接找客服"; });
@@ -3275,7 +3275,7 @@ function entRenderPay() {
     .then(function (r) { return r.json(); })
     .then(function (j) {
       const ch = (j && j.channels) || [];
-      if (!ch.length) { box.textContent = "暂时没有可用收款方式，联系客服微信 liugeyan98"; return; }
+      if (!ch.length) { box.textContent = "暂时没有可用收款方式，联系客服微信 LYG052121"; return; }
       let h = "";
       if (j.note) h += '<div style="margin-bottom:8px">' + j.note + "</div>";
       ch.forEach(function (c) {
@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b295b602fb7";
+const APP_BUILD = "b786de52bab";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
