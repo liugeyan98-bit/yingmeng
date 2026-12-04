@@ -2868,6 +2868,7 @@ function entGrantPerm(source, note) {
   ENT.log.unshift({ t: entNow(), d: "perm", s: source || "manual", n: note || "" });
   ENT.log = ENT.log.slice(0, 40);
   entSave();
+  try { entRefreshProBtn(); } catch (e) {}
 }
 
 function entGrant(days, source, note) {
@@ -2879,6 +2880,7 @@ function entGrant(days, source, note) {
   ENT.log.unshift({ t: entNow(), d: days, s: source || "manual", n: note || "" });
   ENT.log = ENT.log.slice(0, 40);
   entSave();
+  try { entRefreshProBtn(); } catch (e) {}
 }
 
 /* ---------- 额度 ---------- */
@@ -3268,9 +3270,24 @@ function entRenderPay() {
 
 /* 设置页里那个按钮：用委托绑定，避免每次重渲染重新绑 */
 document.addEventListener("click", function (e) {
-  const el = e.target;
-  if (el && el.id === "setPro") { go("pro"); }
+  const el = e.target && e.target.closest ? e.target.closest("#setPro, #proBtn") : null;
+  if (el) { go("pro"); }
 });
+
+/* 顶栏按钮文案：未开通显示「开通」，已开通显示剩余天数 */
+function entRefreshProBtn() {
+  const btn = document.getElementById("proBtn");
+  if (!btn) return;
+  entLoad();
+  if (ENT.permanent) { btn.textContent = "永久会员"; return; }
+  if (entIsPro()) {
+    const d = entDaysLeft();
+    btn.textContent = d > 0 ? "会员 " + d + " 天" : "会员";
+  } else {
+    btn.textContent = "开通";
+  }
+}
+setTimeout(function () { try { entRefreshProBtn(); } catch (e) {} }, 1200);
 
 /* 启动时顺手同步一次邀请结果（没网就跳过） */
 setTimeout(function () { try { entSyncInvites(); } catch (e) {} }, 4000);
@@ -5069,7 +5086,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bd381b11e43";
+const APP_BUILD = "b23a42d1314";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
