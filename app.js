@@ -2852,6 +2852,17 @@ function entIsPro() {
   return (ENT.tier === "pro" || ENT.tier === "trial") && entDaysLeft() > 0;
 }
 
+function entGrantPerm(source, note) {
+  entLoad();
+  ENT.permanent = true;
+  ENT.tier = "pro";
+  ENT.until = new Date("2099-12-31T00:00:00Z").getTime();
+  if (!ENT.since) ENT.since = entNow();
+  ENT.log.unshift({ t: entNow(), d: "perm", s: source || "manual", n: note || "" });
+  ENT.log = ENT.log.slice(0, 40);
+  entSave();
+}
+
 function entGrant(days, source, note) {
   entLoad();
   const base = Math.max(entNow(), ENT.until || 0);
@@ -2916,9 +2927,10 @@ function entParseCode(code) {
   if (!m) return null;
   const body = "YM1-" + m[1].toLowerCase() + "-" + m[2].toLowerCase();
   if (entHash(body) !== m[3].toLowerCase()) return null;
+  if (m[1] === "P") return { days: 0, permanent: true };      /* YM1-P = 永久 */
   const days = parseInt(m[1], 36);
   if (!days || days < 1 || days > 3650) return null;
-  return { days: days };
+  return { days: days, permanent: false };
 }
 
 function entRedeem(code) {
@@ -2927,6 +2939,10 @@ function entRedeem(code) {
   if (!p) return { ok: false, msg: "兑换码格式不对，检查一下有没有漏字符" };
   const used = (ENT.log || []).some(function (x) { return x.s === "code" && x.n === String(code).trim().toUpperCase(); });
   if (used) return { ok: false, msg: "这个兑换码已经用过了" };
+  if (p.permanent) {
+    entGrantPerm("code", String(code).trim().toUpperCase());
+    return { ok: true, msg: "兑换成功，永久会员已开通" };
+  }
   entGrant(p.days, "code", String(code).trim().toUpperCase());
   return { ok: true, msg: "兑换成功，已加 " + p.days + " 天" };
 }
@@ -3083,9 +3099,9 @@ VIEWS.pro = function () {
   const root = entEnsureView();
   const pro = entIsPro();
   const days = entDaysLeft();
-  const badge = pro ? (ENT.tier === "trial" ? "体验中" : "会员") : "免费版";
+  const badge = ENT.permanent ? "永久会员" : (pro ? (ENT.tier === "trial" ? "体验中" : "会员") : "免费版");
   let html = '<div class="card"><div class="band-head"><b>会员与邀请</b><span class="pill">' + badge
-    + (pro ? " · 剩 " + days + " 天" : "") + '</span></div>';
+    + (ENT.permanent ? " · 永久" : (pro ? " · 剩 " + days + " 天" : "")) + '</span></div>';
 
   html += '<div style="margin-top:12px;display:grid;gap:8px;font-size:13.5px;color:var(--text-3)">'
     + '<div>' + entQuotaText("ai") + '</div>'
@@ -5042,7 +5058,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b1802f88e09";
+const APP_BUILD = "bcb0d9a276a";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
