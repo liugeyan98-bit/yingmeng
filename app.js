@@ -2343,6 +2343,20 @@ VIEWS.settings = function () {
         " 词 / 语法 " + ALL_GRAMMAR.length + " 题 / 听力句 " + ALL_SENTENCES.length + " 条</span></div></div>" +
     "</div>";
 
+  /* 版本与更新：界面没更新时点这里强制拉新 */
+  (function addUpdateCard() {
+    const host = $("#view-settings");
+    if (!host) return;
+    host.insertAdjacentHTML("beforeend",
+      '<div class="card"><div class="field"><div class="lab"><b>版本与更新</b><span>当前版本 ' +
+      (typeof APP_BUILD === "string" ? APP_BUILD : "—") +
+      '；改了东西但界面没变，就点右边强制刷新</span></div>' +
+      '<button class="btn ghost" id="forceUpdateBtn">检查更新</button></div></div>');
+    const b = document.getElementById("forceUpdateBtn");
+    if (b) b.addEventListener("click", function () { forceUpdateApp(); });
+  })();
+
+
   (function fillFit() {
     const el = document.getElementById("fitInfo");
     if (!el) return;
@@ -2642,6 +2656,24 @@ VIEWS.settings = function () {
   });
 };
 
+function forceUpdateApp() {
+  try { toast("正在检查更新…", "ok"); } catch (e) {}
+  const done = function () { location.replace(location.pathname + "?u=" + Date.now()); };
+  try {
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      }).catch(function () {});
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.map(function (r) { return r.unregister(); }));
+      }).then(function () { setTimeout(done, 300); }).catch(done);
+      return;
+    }
+  } catch (e) {}
+  setTimeout(done, 300);
+}
 function importData() {
   const sheet = openModal(
     "<h3>导入学习数据</h3><p>粘贴之前导出的 JSON（<code>{\"state\":{…}}</code>），或直接粘 <code>state</code> 对象。</p>" +
@@ -5086,7 +5118,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b23a42d1314";
+const APP_BUILD = "b1f4fa47fd0";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
