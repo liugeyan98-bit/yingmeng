@@ -3311,12 +3311,19 @@ function entRefreshProBtn() {
   const btn = document.getElementById("proBtn");
   if (!btn) return;
   entLoad();
-  if (ENT.permanent) { btn.textContent = "永久会员"; return; }
+  btn.classList.add("pro-btn");
+  if (ENT.permanent) {
+    btn.textContent = "PRO 永久";
+    btn.classList.add("is-pro");
+    return;
+  }
   if (entIsPro()) {
     const d = entDaysLeft();
-    btn.textContent = d > 0 ? "会员 " + d + " 天" : "会员";
+    btn.textContent = d > 0 ? "PRO " + d + "天" : "PRO";
+    btn.classList.add("is-pro");
   } else {
-    btn.textContent = "开通";
+    btn.textContent = "PRO";
+    btn.classList.remove("is-pro");
   }
 }
 setTimeout(function () { try { entRefreshProBtn(); } catch (e) {} }, 1200);
@@ -5118,7 +5125,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b1f4fa47fd0";
+const APP_BUILD = "bc4cc06b0c2";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
