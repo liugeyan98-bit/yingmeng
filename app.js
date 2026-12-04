@@ -3058,13 +3058,24 @@ function entPass(feature) {
 
 /* ---------- 会员页 ---------- */
 function entEnsureView() {
-  if (document.getElementById("view-pro")) return document.getElementById("view-pro");
+  let sec = document.getElementById("view-pro");
+  if (sec) return sec;
   const host = document.getElementById("stage") || document.body;
-  const sec = document.createElement("section");
+  sec = document.createElement("section");
   sec.className = "view";
   sec.id = "view-pro";
-  host.appendChild(sec);
+  /* 插在第一个 view 后面，保证和原生视图一样参与布局与 .on 切换 */
+  const first = host.querySelector(".view");
+  if (first && first.nextSibling) host.insertBefore(sec, first.nextSibling);
+  else host.appendChild(sec);
   return sec;
+}
+
+/* 启动就先建好，否则 go() 切换 .on 时它还不存在 */
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function () { try { entEnsureView(); } catch (e) {} });
+} else {
+  try { entEnsureView(); } catch (e) {}
 }
 
 VIEWS.pro = function () {
@@ -5031,7 +5042,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b9065f10163";
+const APP_BUILD = "b1802f88e09";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
