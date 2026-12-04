@@ -3120,8 +3120,42 @@ VIEWS.pro = function () {
     + '<div id="entCodeMsg" style="font-size:12.5px;color:var(--text-3);margin-top:6px"></div>'
     + '</div>';
 
+  /* 开通（收款页由云端 pay.json 驱动，换码不用发版） */
+  html += '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line,#e5e7eb)">'
+    + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">4. 直接开通</div>'
+    + '<div id="entPayBox" style="font-size:13px;color:var(--text-3)">正在读取收款方式…</div>'
+    + '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">'
+    + '<input id="entOrder" placeholder="付款后填订单号（或截图发客服）" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
+    + '<button class="btn primary" id="entOrderOk">领取兑换码</button>'
+    + '</div>'
+    + '<div id="entOrderMsg" style="font-size:12.5px;color:var(--text-3);margin-top:6px"></div>'
+    + '</div>';
+
   html += '</div>';
   root.innerHTML = html;
+
+  entRenderPay();
+  const orderOk = document.getElementById("entOrderOk");
+  if (orderOk) orderOk.onclick = function () {
+    const v = (document.getElementById("entOrder") || {}).value || "";
+    const msg = document.getElementById("entOrderMsg");
+    if (!v.trim()) { if (msg) msg.textContent = "先填订单号"; return; }
+    if (msg) msg.textContent = "正在领取…";
+    fetch(ENT_API + "/api/redeem/take?order=" + encodeURIComponent(v.trim()))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.code) {
+          const res = entRedeem(j.code);
+          if (msg) msg.textContent = res.msg + "（码：" + j.code + "）";
+          if (res.ok) setTimeout(function () { VIEWS.pro(); }, 600);
+        } else if (j && j.error === "pool-empty") {
+          if (msg) msg.textContent = "码池暂时空了，把订单号发客服，人工发给你";
+        } else {
+          if (msg) msg.textContent = "没查到这张订单，联系客服微信 liugeyan98";
+        }
+      })
+      .catch(function () { if (msg) msg.textContent = "网络不通，稍后再试或直接找客服"; });
+  };
 
   const invOk = document.getElementById("entInvOk");
   if (invOk) invOk.onclick = function () {
@@ -3157,6 +3191,34 @@ VIEWS.pro = function () {
     if (r.ok) VIEWS.pro();
   };
 };
+
+/* 收款方式：读云端 pay.json，图片/链接换了不用发版 */
+function entRenderPay() {
+  const box = document.getElementById("entPayBox");
+  if (!box) return;
+  fetch(ENT_API + "/pay.json?t=" + Math.floor(Date.now() / 3600000))
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      const ch = (j && j.channels) || [];
+      if (!ch.length) { box.textContent = "暂时没有可用收款方式，联系客服微信 liugeyan98"; return; }
+      let h = "";
+      if (j.note) h += '<div style="margin-bottom:8px">' + j.note + "</div>";
+      ch.forEach(function (c) {
+        if (c.type === "link" && c.url) {
+          h += '<div style="margin:6px 0"><a href="' + c.url + '" target="_blank" rel="noopener" '
+            + 'style="color:var(--brand,#0ea5a4)">' + c.name + "</a>"
+            + (c.note ? ' <span style="opacity:.7">· ' + c.note + "</span>" : "") + "</div>";
+        } else if (c.src) {
+          h += '<div style="margin:10px 0"><div style="margin-bottom:6px">' + c.name + "</div>"
+            + '<img src="' + ENT_API + c.src + '" alt="' + c.name + '" style="width:220px;max-width:100%;border-radius:12px;border:1px solid var(--line,#e5e7eb)">'
+            + (c.note ? '<div style="font-size:12px;opacity:.7;margin-top:4px">' + c.note + "</div>" : "") + "</div>";
+        }
+      });
+      if (j.contact) h += '<div style="margin-top:10px">客服：' + j.contact + "</div>";
+      box.innerHTML = h;
+    })
+    .catch(function () { box.textContent = "读取不到收款信息（离线也能用兑换码）"; });
+}
 
 /* 设置页里那个按钮：用委托绑定，避免每次重渲染重新绑 */
 document.addEventListener("click", function (e) {
@@ -4961,7 +5023,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b7544150605";
+const APP_BUILD = "bce8499a67c";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
