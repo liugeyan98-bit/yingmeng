@@ -1447,7 +1447,14 @@ function pickVoice() {
   return v || null;
 }
 function speak(text, rateOverride) {
-  if (!("speechSynthesis" in window) || !text) return false;
+  if (!text) return false;
+  /* 安卓壳里 WebView 没有 speechSynthesis，走原生 TTS */
+  if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
+    try {
+      return !!window.AndroidTTS.speak(String(text), Number(rateOverride || S.settings.rate || 0.95));
+    } catch (e) {}
+  }
+  if (!("speechSynthesis" in window)) return false;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -5058,7 +5065,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bcb0d9a276a";
+const APP_BUILD = "be789df8788";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -17197,6 +17204,9 @@ function dlgStop() {
   DIALOGUE.playing = false;
   DIALOGUE.turn = 0;
   if (DIALOGUE.timer) { clearTimeout(DIALOGUE.timer); DIALOGUE.timer = null; }
+  if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") {
+    try { window.AndroidTTS.stop(); } catch (e) {}
+  }
   if (typeof speechSynthesis !== "undefined") {
     try { speechSynthesis.cancel(); } catch (e) {}
   }
