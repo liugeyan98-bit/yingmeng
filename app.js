@@ -3141,13 +3141,15 @@ VIEWS.pro = function () {
     const msg = document.getElementById("entOrderMsg");
     if (!v.trim()) { if (msg) msg.textContent = "先填订单号"; return; }
     if (msg) msg.textContent = "正在领取…";
-    fetch(ENT_API + "/api/redeem/take?order=" + encodeURIComponent(v.trim()))
+    fetch(ENT_API + "/api/redeem/take?strict=1&order=" + encodeURIComponent(v.trim()))
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.code) {
           const res = entRedeem(j.code);
           if (msg) msg.textContent = res.msg + "（码：" + j.code + "）";
           if (res.ok) setTimeout(function () { VIEWS.pro(); }, 600);
+        } else if (j && j.error === "unpaid") {
+          if (msg) msg.textContent = "没查到这笔订单的付款记录，核对一下订单号（或等 1 分钟再试）";
         } else if (j && j.error === "pool-empty") {
           if (msg) msg.textContent = "码池暂时空了，把订单号发客服，人工发给你";
         } else {
@@ -5023,7 +5025,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bce8499a67c";
+const APP_BUILD = "b8a990117fa";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
