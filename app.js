@@ -3251,9 +3251,13 @@ function entRenderPay() {
             + 'style="color:var(--brand,#0ea5a4)">' + c.name + "</a>"
             + (c.note ? ' <span style="opacity:.7">· ' + c.note + "</span>" : "") + "</div>";
         } else if (c.src) {
+          const full = ENT_API + c.src;
           h += '<div style="margin:10px 0"><div style="margin-bottom:6px">' + c.name + "</div>"
-            + '<img src="' + ENT_API + c.src + '" alt="' + c.name + '" style="width:220px;max-width:100%;border-radius:12px;border:1px solid var(--line,#e5e7eb)">'
-            + (c.note ? '<div style="font-size:12px;opacity:.7;margin-top:4px">' + c.note + "</div>" : "") + "</div>";
+            + '<a href="' + full + '" target="_blank" rel="noopener">'
+            + '<img src="' + full + '" alt="' + c.name + '" style="width:260px;max-width:100%;border-radius:12px;border:1px solid var(--line,#e5e7eb)">'
+            + "</a>"
+            + '<div style="font-size:12px;opacity:.6;margin-top:4px">点图片可放大，方便扫码</div>'
+            + (c.note ? '<div style="font-size:12px;opacity:.7;margin-top:2px">' + c.note + "</div>" : "") + "</div>";
         }
       });
       if (j.contact) h += '<div style="margin-top:10px">客服：' + j.contact + "</div>";
@@ -5065,7 +5069,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b8ec82707b0";
+const APP_BUILD = "bd381b11e43";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
