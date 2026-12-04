@@ -3194,9 +3194,8 @@ VIEWS.pro = function () {
     + '<div style="display:flex;align-items:baseline;gap:10px;margin:6px 0 4px">'
     + '<span style="font-size:34px;font-weight:800;color:var(--brand,#0ea5a4)">¥68</span>'
     + '<span style="font-size:15px;color:var(--text-3);text-decoration:line-through">¥108</span>'
-    + '<span style="font-size:12.5px;color:var(--brand,#0ea5a4);background:rgba(14,165,164,.1);padding:3px 8px;border-radius:8px">永久价</span>'
     + '</div>'
-    + '<div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">一次买断，永久使用；不是限时价，不会之后涨价</div>'
+    + '<div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px">一次买断，永久使用</div>'
     + '<div id="entPayBox" style="font-size:13px;color:var(--text-3)">正在读取收款方式…</div>'
     + '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">'
     + '<input id="entOrder" placeholder="付款后填订单号（或截图发客服）" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px">'
@@ -5125,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b29023c7248";
+const APP_BUILD = "b295b602fb7";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
