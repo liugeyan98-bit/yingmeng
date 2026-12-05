@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b0b503b4641";
+const APP_BUILD = "b02ba1124c1";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8657,6 +8657,7 @@ const BILI = {
   hideStop: true,  /* 默认隐藏 the/and 这类虚词 */
   bandFilter: 0,   /* 0=全部 55 / 65 / 70 */
   onlyNew: false,  /* 只看还没掌握的 */
+  chunk: false,    /* 字幕原文里按意群断句 */
   shadow: {},      /* word -> 录音 dataURL */
   busy: false,
   msg: "",
@@ -8961,6 +8962,69 @@ function biliShadowPlay(word) {
     a.play();
   } catch (e) {}
 }
+
+/* ---------- 意群断句 ---------- */
+function biliChunks(text) {
+  const s = String(text || "").trim();
+  if (!s) return [];
+  const parts = [];
+  let buf = "";
+  for (let i = 0; i < s.length; i++) {
+    buf += s[i];
+    if (/[.!?,;:]/.test(s[i])) {
+      /* 后面是空格才算一句结束，避免 3.5 / U.S. 被切断 */
+      if (i + 1 >= s.length || /\s/.test(s[i + 1])) { parts.push(buf.trim()); buf = ""; }
+    }
+  }
+  if (buf.trim()) parts.push(buf.trim());
+  const out = [];
+  parts.forEach(function (p0) {
+    /* 再按连词/关系词切一层，让每段 3-8 个词 */
+    const subs = p0.split(/\s+(?=(?:and|but|so|because|if|when|while|although|though|that|which|who|whom|where|before|after|until|unless|since|as|or|then|yet)\b)/i);
+    subs.forEach(function (q) {
+      const v = q.trim();
+      if (!v) return;
+      if (v.split(/\s+/).length > 12) {
+        const ws = v.split(/\s+/);
+        for (let i = 0; i < ws.length; i += 6) out.push(ws.slice(i, i + 6).join(" "));
+      } else out.push(v);
+    });
+  });
+  return out;
+}
+
+function biliChunkHtml(text) {
+  const list = biliChunks(text);
+  if (!list.length) return esc(String(text || ""));
+  return '<span class="bili-chunk">' + list.map(function (x) { return esc(x); }).join(' <i style="opacity:.45;font-style:normal">/</i> ') + "</span>";
+}
+
+/* ---------- 导出词表（CSV，Excel / Anki 都能吃） ---------- */
+function biliExport() {
+  const list = biliWords();
+  if (!list.length) { if (typeof toast === "function") toast("还没有词表可以导出", ""); return; }
+  const head = ["word", "phonetic", "meaning", "band", "count"];
+  const rows = [head].concat(list.map(function (x) { return [x.w, x.p, x.cn, x.band || "", x.n]; }));
+  const csv = rows.map(function (r) {
+    return r.map(function (c) {
+      const s = String(c === null || c === undefined ? "" : c);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(",");
+  }).join("\n");
+  try {
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "英梦-B站词表-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { a.remove(); }, 500);
+    if (typeof toast === "function") toast("已导出 " + list.length + " 个词", "ok");
+  } catch (e) {
+    if (typeof toast === "function") toast("导出失败：" + ((e && e.message) || e), "bad");
+  }
+}
+
 function biliTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return m + ":" + (s < 10 ? "0" : "") + s;
@@ -9029,8 +9093,11 @@ VIEWS.bili = function () {
       '<div style="display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap">' +
         '<button class="btn ' + (BILI.mode === "words" ? "primary" : "ghost") + '" id="biliTabWords" style="padding:6px 14px;font-size:13px">逐词</button>' +
         '<button class="btn ' + (BILI.mode === "lines" ? "primary" : "ghost") + '" id="biliTabLines" style="padding:6px 14px;font-size:13px">字幕原文</button>' +
+        (BILI.mode === "lines" ? '<button class="btn ghost" id="biliChunkToggle" style="padding:6px 12px;font-size:12.5px">' + (BILI.chunk ? "整句" : "意群") + "</button>" : "") +
         (BILI.mode === "words"
-          ? '<button class="btn ghost" id="biliAddAll" style="padding:6px 12px;font-size:12.5px">全部加入生词本</button><button class="btn ghost" id="biliToggleStop" style="padding:6px 12px;font-size:12.5px;margin-left:auto">' +
+          ? '<button class="btn ghost" id="biliAddAll" style="padding:6px 12px;font-size:12.5px">全部加入生词本</button>' +
+            '<button class="btn ghost" id="biliExport" style="padding:6px 12px;font-size:12.5px">导出词表</button>' +
+            '<button class="btn ghost" id="biliToggleStop" style="padding:6px 12px;font-size:12.5px;margin-left:auto">' +
             (BILI.hideStop ? "显示虚词" : "隐藏虚词") + "</button>"
           : "") +
       "</div>";
@@ -9070,7 +9137,7 @@ VIEWS.bili = function () {
       html += '<div id="biliBody">';
       BILI.subs.forEach(function (s, i) {
         html += '<div class="rd-sent" data-i="' + i + '">' +
-          '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + biliLineHtml(s.content, i) + "</div>" +
+          '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + (BILI.chunk ? biliChunkHtml(s.content) : biliLineHtml(s.content, i)) + "</div>" +
           '<div class="rd-ops">' +
             '<button class="rd-fav" data-i="' + i + '" title="收藏这句">★</button>' +
             '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
@@ -9124,6 +9191,8 @@ function biliBind() {
       if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
       if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
       if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      if (e.target.closest("#biliExport")) { biliExport(); return; }
+      if (e.target.closest("#biliChunkToggle")) { BILI.chunk = !BILI.chunk; VIEWS.bili(); return; }
       const chip = e.target.closest(".bw-chip[data-band]");
       if (chip) { BILI.bandFilter = +chip.dataset.band; VIEWS.bili(); return; }
       if (e.target.closest("#biliOnlyNew")) { BILI.onlyNew = !BILI.onlyNew; VIEWS.bili(); return; }
@@ -9164,18 +9233,33 @@ function biliBind() {
     if (tr) {
       const s = BILI.subs[+tr.dataset.i];
       if (!s) return;
-      if (typeof aiKeyRead !== "function" || !aiKeyRead() || typeof aiChatByok !== "function") {
-        if (typeof toast === "function") toast("整句翻译需要先填 AI 通行证", "bad");
+      /* 一句一译：先用本地/内置翻译（免费），不行再走 AI 通行证 */
+      s.cn = "翻译中…"; VIEWS.bili();
+      const byAi = function () {
+        if (typeof aiKeyRead !== "function" || !aiKeyRead() || typeof aiChatByok !== "function") {
+          s.cn = "";
+          VIEWS.bili();
+          if (typeof toast === "function") toast("这句没译出来：装个翻译引擎，或在设置里填 AI Key", "bad");
+          return;
+        }
+        aiChatByok([
+          { role: "system", content: "把用户给的英文字幕译成自然的简体中文，只输出译文。" },
+          { role: "user", content: s.content }
+        ], null, { maxTokens: 200, timeout: 30000 }).then(function (t) {
+          s.cn = String(t || "").trim();
+          VIEWS.bili();
+          if (typeof toast === "function") toast(t ? s.cn : "翻译为空", "ok");
+        }).catch(function () { s.cn = ""; VIEWS.bili(); if (typeof toast === "function") toast("翻译失败", "bad"); });
+      };
+      if (typeof scanTranslateChunk === "function") {
+        scanTranslateChunk(s.content).then(function (zh) {
+          if (zh && String(zh).trim()) { s.cn = String(zh).trim(); VIEWS.bili(); if (typeof toast === "function") toast(s.cn, "ok"); }
+          else byAi();
+        }).catch(function () { byAi(); });
         return;
       }
-      s.cn = "翻译中…"; VIEWS.bili();
-      aiChatByok([
-        { role: "system", content: "把用户给的英文字幕译成自然的简体中文，只输出译文。" },
-        { role: "user", content: s.content }
-      ], null, { maxTokens: 200, timeout: 30000 }).then(function (t) {
-        s.cn = String(t || "").trim();
-        if (typeof toast === "function") toast(t ? s.cn : "翻译为空", "ok");
-      }).catch(function () { if (typeof toast === "function") toast("翻译失败", "bad"); });
+      byAi();
+      return;
     }
   });
 }
