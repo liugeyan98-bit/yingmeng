@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bdc34c06297";
+const APP_BUILD = "bc0dc110e43";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8813,6 +8813,30 @@ function biliWords() {
   });
   return out;
 }
+
+/* 生词本：是否已收录 / 加入 */
+function biliInBook(w) {
+  try {
+    if (typeof S === "undefined" || !S.words) return false;
+    return !!S.words[String(w || "").toLowerCase()];
+  } catch (e) { return false; }
+}
+
+function biliAddWord(w) {
+  const k = String(w || "").toLowerCase();
+  if (!k || typeof S === "undefined") return;
+  if (!S.words) S.words = {};
+  if (S.words[k]) {
+    if (typeof toast === "function") toast("「" + k + "」已经在生词本里了", "");
+    return;
+  }
+  const rec = (S.words[k] = { box: 0, due: 0, right: 0, wrong: 0, seen: 0, last: 0, from: "bili" });
+  if (typeof SRS !== "undefined" && SRS.migrate) SRS.migrate(rec);
+  rec.due = 0;
+  if (typeof saveState === "function") saveState();
+  if (typeof toast === "function") toast("已加入生词本：" + k, "ok");
+  VIEWS.bili();
+}
 function biliTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return m + ":" + (s < 10 ? "0" : "") + s;
@@ -8894,6 +8918,7 @@ VIEWS.bili = function () {
           '<div class="bw-top">' +
             '<b class="bw-w">' + esc(x.w) + "</b>" +
             (x.p ? '<span class="bw-p">' + esc(x.p) + "</span>" : "") +
+            '<button class="bw-add" data-w="' + esc(x.w) + '" title="加入生词本">' + (biliInBook(x.w) ? "✓" : "＋") + "</button>" +
             (x.n > 1 ? '<span class="bw-n">×' + x.n + "</span>" : "") +
             '<button class="bw-say" data-w="' + esc(x.w) + '" title="发音">🔊</button>' +
           "</div>" +
@@ -8958,6 +8983,8 @@ function biliBind() {
       if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
       if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
       if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      const addW = e.target.closest(".bw-add");
+      if (addW) { biliAddWord(addW.dataset.w); return; }
       const sayW = e.target.closest(".bw-say");
       if (sayW) { if (typeof speak === "function") speak(sayW.dataset.w); return; }
     });
