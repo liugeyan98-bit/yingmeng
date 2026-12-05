@@ -36,8 +36,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <meta name="color-scheme" content="dark light" />
 <title>英梦 · 手机版</title>
-<link rel="preload" as="script" href="data-core.js?v=b29023c7248">
-  <link rel="preload" as="script" href="app.js?v=b29023c7248">
+<link rel="preload" as="script" href="data-core.js?v=bdc34c06297">
+  <link rel="preload" as="script" href="app.js?v=bdc34c06297">
   <link rel="manifest" href="manifest-mobile.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1207,6 +1207,19 @@ body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
   color: #04241A;
   box-shadow: 0 6px 16px rgba(16, 185, 129, .34), inset 0 1px 0 rgba(255, 255, 255, .45);
 }
+/* B站精读 · 逐词表 */
+.bw-row {
+  padding: 10px 2px;
+  border-bottom: 1px dashed var(--line, #e5e7eb);
+}
+.bw-row:last-child { border-bottom: 0; }
+.bw-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bw-w { font-size: 16px; font-weight: 700; letter-spacing: .01em; }
+.bw-p { font-size: 12.5px; color: var(--text-3, #6b7280); font-family: ui-monospace, Menlo, monospace; }
+.bw-n { font-size: 11.5px; color: var(--brand, #0ea5a4); background: rgba(14,165,164,.1); padding: 1px 6px; border-radius: 6px; }
+.bw-say { margin-left: auto; border: 0; background: transparent; font-size: 15px; cursor: pointer; padding: 2px 6px; }
+.bw-say:active { transform: scale(.92); }
+.bw-cn { font-size: 13.5px; color: var(--text-2, #374151); margin-top: 3px; line-height: 1.5; }
 
 /* ===== 手机版样式 ===== */
 /* =====================================================================
@@ -1892,6 +1905,19 @@ body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
   color: #04241A;
   box-shadow: 0 6px 16px rgba(16, 185, 129, .34), inset 0 1px 0 rgba(255, 255, 255, .45);
 }
+/* B站精读 · 逐词表 */
+.bw-row {
+  padding: 10px 2px;
+  border-bottom: 1px dashed var(--line, #e5e7eb);
+}
+.bw-row:last-child { border-bottom: 0; }
+.bw-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bw-w { font-size: 16px; font-weight: 700; letter-spacing: .01em; }
+.bw-p { font-size: 12.5px; color: var(--text-3, #6b7280); font-family: ui-monospace, Menlo, monospace; }
+.bw-n { font-size: 11.5px; color: var(--brand, #0ea5a4); background: rgba(14,165,164,.1); padding: 1px 6px; border-radius: 6px; }
+.bw-say { margin-left: auto; border: 0; background: transparent; font-size: 15px; cursor: pointer; padding: 2px 6px; }
+.bw-say:active { transform: scale(.92); }
+.bw-cn { font-size: 13.5px; color: var(--text-2, #374151); margin-top: 3px; line-height: 1.5; }
 </style>
 </head>
 <body class="m-body">
@@ -2044,9 +2070,9 @@ setTimeout(function () {
   tip.innerHTML = '加载有点慢，<a href="#" style="color:#6aa6ff;text-decoration:underline" onclick="location.reload();return false">点这里刷新</a>';
 }, 12000);
 </script>
-<script>window.__BUILD="b29023c7248";</script>
-<script src="data-core.js?v=b29023c7248"></script>
-<script src="app.js?v=b29023c7248"></script>
+<script>window.__BUILD="bdc34c06297";</script>
+<script src="data-core.js?v=bdc34c06297"></script>
+<script src="app.js?v=bdc34c06297"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
