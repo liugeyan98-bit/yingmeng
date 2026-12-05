@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bbeed461213";
+const APP_BUILD = "b0b503b4641";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8655,6 +8655,9 @@ const BILI = {
   subs: [],        /* [{from, to, content}] */
   mode: "words",   /* words=逐词 / lines=字幕原文 */
   hideStop: true,  /* 默认隐藏 the/and 这类虚词 */
+  bandFilter: 0,   /* 0=全部 55 / 65 / 70 */
+  onlyNew: false,  /* 只看还没掌握的 */
+  shadow: {},      /* word -> 录音 dataURL */
   busy: false,
   msg: "",
   sel: -1,
@@ -8801,11 +8804,31 @@ function biliWords() {
       map[w].n++;
     });
   });
-  const out = Object.keys(map).map(function (k) {
+  let out = Object.keys(map).map(function (k) {
     const row = map[k];
     const d = (typeof WORD_MAP !== "undefined" && WORD_MAP[k]) || null;
-    return { w: row.w, n: row.n, from: row.from, p: d ? d.p || "" : "", cn: d ? d.cn || "" : "", band: d ? (d.band || 0) : 0, known: !!d };
+    const rec = (typeof S !== "undefined" && S.words && S.words[k]) || null;
+    return {
+      w: row.w,
+      n: row.n,
+      from: row.from,
+      p: d ? d.p || "" : "",
+      cn: d ? d.cn || "" : "",
+      band: d ? d.band || 0 : 0,
+      known: !!d,
+      box: rec ? rec.box || 0 : 0
+    };
   });
+
+  /* 档位筛选：0=全部 55=5.5 及以下 65=6.5 70=7+ */
+  const bf = BILI.bandFilter || 0;
+  if (bf === 55) out = out.filter(function (x) { return x.band && x.band <= 5.5; });
+  else if (bf === 65) out = out.filter(function (x) { return x.band > 5.5 && x.band <= 6.5; });
+  else if (bf === 70) out = out.filter(function (x) { return x.band > 6.5; });
+
+  /* 只看还没掌握的词（SRS 盒子 ≥3 视为熟了） */
+  if (BILI.onlyNew) out = out.filter(function (x) { return (x.box || 0) < 3; });
+
   out.sort(function (a, b) {
     if (a.known !== b.known) return a.known ? -1 : 1;
     if (b.n !== a.n) return b.n - a.n;
@@ -8866,6 +8889,77 @@ function biliAddAllShown() {
   if (typeof saveState === "function") saveState();
   if (typeof toast === "function") toast(added ? "已加入 " + added + " 个生词" : "这些词都已在生词本里", "ok");
   VIEWS.bili();
+}
+
+/* ---------- 跟读录音（影子练习） ---------- */
+const BILI_REC = { rec: null, chunks: [], word: "", timer: 0, timer2: 0 };
+
+function biliShadow(word) {
+  const w = String(word || "").toLowerCase();
+  if (!w) return;
+  if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (typeof toast === "function") toast("这个环境不支持录音（浏览器需要 https 或 localhost）", "");
+    return;
+  }
+  if (BILI_REC.rec && BILI_REC.rec.state === "recording") {
+    clearTimeout(BILI_REC.timer); clearTimeout(BILI_REC.timer2);
+    BILI_REC.rec.stop();
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    const mr = window.MediaRecorder ? new MediaRecorder(stream) : null;
+    if (!mr) { stream.getTracks().forEach(function (t) { t.stop(); }); if (typeof toast === "function") toast("这个浏览器不支持录音", ""); return; }
+    BILI_REC.rec = mr;
+    BILI_REC.chunks = [];
+    BILI_REC.word = w;
+    mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) BILI_REC.chunks.push(ev.data); };
+    mr.onstop = function () {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      const blob = new Blob(BILI_REC.chunks, { type: (BILI_REC.chunks[0] || {}).type || "audio/webm" });
+      if (BILI_REC.url) { try { URL.revokeObjectURL(BILI_REC.url); } catch (e) {} }
+      BILI_REC.url = URL.createObjectURL(blob);
+      BILI.shadow[BILI_REC.word] = BILI_REC.url;
+      biliShadowMark(BILI_REC.word);
+      if (typeof toast === "function") toast("录好了，点 ▶ 回放对比", "ok");
+      BILI_REC.rec = null;
+    };
+    mr.start();
+    if (typeof toast === "function") toast("录音中… 再点一下 🎤 结束（最长 8 秒）", "");
+    biliShadowMark(w, true);
+    BILI_REC.timer = setTimeout(function () {
+      if (BILI_REC.rec && BILI_REC.rec.state === "recording") BILI_REC.rec.stop();
+    }, 8000);
+  }).catch(function (err) {
+    const m = String((err && err.message) || err);
+    if (typeof toast === "function") toast(/denied|NotAllowed/i.test(m) ? "需要麦克风权限，去设置里允许" : "录音失败：" + m, "");
+  });
+}
+
+/* 录音状态：把按钮变成红点，结束后补一个 ▶ */
+function biliShadowMark(word, recording) {
+  const rows = document.querySelectorAll(".bw-shadow");
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].dataset.w !== word) continue;
+    rows[i].textContent = recording ? "■" : "🎤";
+    if (!recording && !rows[i].parentNode.querySelector(".bw-play")) {
+      const b = document.createElement("button");
+      b.className = "bw-play";
+      b.dataset.w = word;
+      b.title = "回放我的跟读";
+      b.textContent = "▶";
+      rows[i].parentNode.insertBefore(b, rows[i]);
+    }
+    break;
+  }
+}
+
+function biliShadowPlay(word) {
+  const url = BILI.shadow[String(word || "").toLowerCase()];
+  if (!url) { if (typeof toast === "function") toast("还没有录音，先点 🎤", ""); return; }
+  try {
+    const a = new Audio(url);
+    a.play();
+  } catch (e) {}
 }
 function biliTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
@@ -8941,6 +9035,17 @@ VIEWS.bili = function () {
           : "") +
       "</div>";
 
+    /* 档位筛选 + 只看没学的 */
+    if (BILI.mode === "words") {
+      const bf2 = BILI.bandFilter || 0;
+      const chip2 = function (v, label) {
+        return '<button class="bw-chip' + (bf2 === v ? " on" : "") + '" data-band="' + v + '">' + label + "</button>";
+      };
+      html += '<div class="bw-filters">' + chip2(0, "全部") + chip2(55, "5.5 档") + chip2(65, "6.5 档") + chip2(70, "7+ 档") +
+        '<button class="bw-chip' + (BILI.onlyNew ? " on" : "") + '" id="biliOnlyNew">只看没学的</button></div>';
+    }
+
+
     if (BILI.mode === "words") {
       html += '<div id="biliBody">';
       words.forEach(function (x) {
@@ -8952,10 +9057,13 @@ VIEWS.bili = function () {
             (x.p ? '<span class="bw-p">' + esc(x.p) + "</span>" : "") +
             '<button class="bw-add" data-w="' + esc(x.w) + '" title="加入生词本">' + (biliInBook(x.w) ? "✓" : "＋") + "</button>" +
             (x.n > 1 ? '<span class="bw-n">×' + x.n + "</span>" : "") +
+            (BILI.shadow[x.w] ? '<button class="bw-play" data-w="' + esc(x.w) + '" title="回放我的跟读">▶</button>' : "") +
+            '<button class="bw-shadow" data-w="' + esc(x.w) + '" title="跟读录音">🎤</button>' +
             '<button class="bw-say" data-w="' + esc(x.w) + '" title="发音">🔊</button>' +
           "</div>" +
           '<div class="bw-cn">' + (x.cn ? esc(x.cn) : "词库未收录") + "</div>" +
         "</div>";
+
       });
       html += "</div>";
     } else {
@@ -8970,6 +9078,7 @@ VIEWS.bili = function () {
           "</div>" +
           (BILI.sel === i && BILI.word ? readerWordCard(BILI.word) : "") +
           "</div>";
+
       });
       html += "</div>";
     }
@@ -9015,6 +9124,13 @@ function biliBind() {
       if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
       if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
       if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      const chip = e.target.closest(".bw-chip[data-band]");
+      if (chip) { BILI.bandFilter = +chip.dataset.band; VIEWS.bili(); return; }
+      if (e.target.closest("#biliOnlyNew")) { BILI.onlyNew = !BILI.onlyNew; VIEWS.bili(); return; }
+      const shBtn = e.target.closest(".bw-shadow");
+      if (shBtn) { biliShadow(shBtn.dataset.w); return; }
+      const plBtn = e.target.closest(".bw-play");
+      if (plBtn) { biliShadowPlay(plBtn.dataset.w); return; }
       if (e.target.closest("#biliAddAll")) { biliAddAllShown(); return; }
       const tBtn = e.target.closest(".bw-t");
       if (tBtn) { biliSeek(parseFloat(tBtn.dataset.t) || 0); return; }
