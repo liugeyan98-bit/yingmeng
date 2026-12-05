@@ -2946,6 +2946,17 @@ function entSpend(feature, amount) {
   entSave();
 }
 
+/* 失败退还额度：OCR 引擎加载失败这类情况不该白扣 */
+function entRefund(feature, amount) {
+  entLoad();
+  if (entIsPro()) return;
+  const q = ENT_QUOTA[feature];
+  if (!q) return;
+  const b = entBucket(feature);
+  const back = amount || 1;
+  ENT.quota[feature] = { k: b.k, n: Math.max(0, b.n - back) };
+  entSave();
+}
 function entQuotaText(feature) {
   const q = ENT_QUOTA[feature];
   if (!q) return "";
@@ -5124,7 +5135,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b6d358fcc19";
+const APP_BUILD = "b72975b42a8";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8253,6 +8264,7 @@ function scanBind() {
       scanLoadOcr(function (err) {
         if (err) {
           SCAN.busy = false;
+          try { if (typeof entRefund === "function") entRefund("ocr", 1); } catch (e) {}   /* 引擎没起来，退还额度 */
           SCAN.msg = err + "。可以直接在上面的框里粘贴或输入文字。";
           VIEWS.scan();
           return;
@@ -8262,6 +8274,7 @@ function scanBind() {
         scanRunOcr(SCAN.img, SCAN.lang, function (err2, text) {
           SCAN.busy = false;
           if (err2) {
+            try { if (typeof entRefund === "function") entRefund("ocr", 1); } catch (e) {}   /* 识别失败，退还额度 */
             SCAN.msg = "识别失败：" + err2 + "。可以直接粘贴文字。";
           } else {
             SCAN.raw = text || "";
@@ -9516,9 +9529,18 @@ function examBind() {
   });
   const goBtn = document.getElementById("examGo");
   if (goBtn) goBtn.addEventListener("click", function () {
-  if (typeof entPass === "function" && !entPass("ai")) return;
+    if (EXAM.busy) return;                                        /* 连点不重复扣额度 */
+    if (Date.now() - (EXAM.lastGo || 0) < 1500) return;           /* 1.5 秒内重复点击视为误触 */
+    EXAM.lastGo = Date.now();
     const text = (document.getElementById("examText") || {}).value || EXAM.text;
-    if (text.trim().split(/\s+/).length < 40) { EXAM.msg = "文章太短：至少 40 词才能出卷（现在 " + text.trim().split(/\s+/).length + " 词）"; VIEWS.exam(); return; }
+    const nWords = (text || "").trim().split(/\s+/).length;
+    if (nWords < 40) {                                            /* 先校验，不合格不扣额度 */
+      EXAM.msg = "文章太短：至少 40 词才能出卷（现在 " + nWords + " 词）";
+      VIEWS.exam();
+      return;
+    }
+    if (typeof entPass === "function" && !entPass("ai")) return;   /* 校验通过才扣额度 */
+    EXAM.text = text;
     EXAM.text = text;
     EXAM.busy = true; EXAM.picked = {}; EXAM.graded = false; EXAM.score = null;
     let engine = "script";
