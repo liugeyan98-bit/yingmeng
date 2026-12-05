@@ -3285,32 +3285,48 @@ VIEWS.pro = function () {
 function entRenderPay() {
   const box = document.getElementById("entPayBox");
   if (!box) return;
+  const KEY = "ep.pay.v1";
+
+  const paint = function (j) {
+    const ch = (j && j.channels) || [];
+    if (!ch.length) { box.textContent = "暂时没有可用收款方式，联系客服微信 LYG052121"; return; }
+    let h = "";
+    if (j.note) h += '<div style="margin-bottom:8px">' + j.note + "</div>";
+    ch.forEach(function (c) {
+      if (c.type === "link" && c.url) {
+        h += '<div style="margin:6px 0"><a href="' + c.url + '" target="_blank" rel="noopener" '
+          + 'style="color:var(--brand,#0ea5a4)">' + c.name + "</a>"
+          + (c.note ? ' <span style="opacity:.7">· ' + c.note + "</span>" : "") + "</div>";
+      } else if (c.src) {
+        const full = ENT_API + c.src;
+        h += '<div style="margin:10px 0"><div style="margin-bottom:6px">' + c.name + "</div>"
+          + '<a href="' + full + '" target="_blank" rel="noopener">'
+          + '<img src="' + full + '" alt="' + c.name + '" loading="eager" style="width:260px;max-width:100%;border-radius:12px;border:1px solid var(--line,#e5e7eb)">'
+          + "</a>"
+          + '<div style="font-size:12px;opacity:.6;margin-top:4px">点图片可放大，方便扫码</div>'
+          + (c.note ? '<div style="font-size:12px;opacity:.7;margin-top:2px">' + c.note + "</div>" : "") + "</div>";
+      }
+    });
+    if (j.contact) h += '<div style="margin-top:10px">客服：' + j.contact + "</div>";
+    box.innerHTML = h;
+  };
+
+  /* 先用上次缓存秒开（避免每次进页面都闪「正在读」），再拉最新 */
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (cached) paint(cached);
+
   fetch(ENT_API + "/pay.json?t=" + Math.floor(Date.now() / 3600000))
     .then(function (r) { return r.json(); })
     .then(function (j) {
-      const ch = (j && j.channels) || [];
-      if (!ch.length) { box.textContent = "暂时没有可用收款方式，联系客服微信 LYG052121"; return; }
-      let h = "";
-      if (j.note) h += '<div style="margin-bottom:8px">' + j.note + "</div>";
-      ch.forEach(function (c) {
-        if (c.type === "link" && c.url) {
-          h += '<div style="margin:6px 0"><a href="' + c.url + '" target="_blank" rel="noopener" '
-            + 'style="color:var(--brand,#0ea5a4)">' + c.name + "</a>"
-            + (c.note ? ' <span style="opacity:.7">· ' + c.note + "</span>" : "") + "</div>";
-        } else if (c.src) {
-          const full = ENT_API + c.src;
-          h += '<div style="margin:10px 0"><div style="margin-bottom:6px">' + c.name + "</div>"
-            + '<a href="' + full + '" target="_blank" rel="noopener">'
-            + '<img src="' + full + '" alt="' + c.name + '" style="width:260px;max-width:100%;border-radius:12px;border:1px solid var(--line,#e5e7eb)">'
-            + "</a>"
-            + '<div style="font-size:12px;opacity:.6;margin-top:4px">点图片可放大，方便扫码</div>'
-            + (c.note ? '<div style="font-size:12px;opacity:.7;margin-top:2px">' + c.note + "</div>" : "") + "</div>";
-        }
-      });
-      if (j.contact) h += '<div style="margin-top:10px">客服：' + j.contact + "</div>";
-      box.innerHTML = h;
+      if (j && j.channels && j.channels.length) {
+        try { localStorage.setItem(KEY, JSON.stringify(j)); } catch (e) {}
+        paint(j);
+      } else if (!cached) {
+        box.textContent = "暂时没有可用收款方式，联系客服微信 LYG052121";
+      }
     })
-    .catch(function () { box.textContent = "读取不到收款信息（离线也能用兑换码）"; });
+    .catch(function () { if (!cached) box.textContent = "读取不到收款信息（离线也能用兑换码）"; });
 }
 
 /* 设置页里那个按钮：用委托绑定，避免每次重渲染重新绑 */
@@ -5138,7 +5154,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b3fd7aeab76";
+const APP_BUILD = "bfb400bc1b4";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
