@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bc0dc110e43";
+const APP_BUILD = "bbeed461213";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8804,7 +8804,7 @@ function biliWords() {
   const out = Object.keys(map).map(function (k) {
     const row = map[k];
     const d = (typeof WORD_MAP !== "undefined" && WORD_MAP[k]) || null;
-    return { w: row.w, n: row.n, from: row.from, p: d ? d.p || "" : "", cn: d ? d.cn || "" : "", known: !!d };
+    return { w: row.w, n: row.n, from: row.from, p: d ? d.p || "" : "", cn: d ? d.cn || "" : "", band: d ? (d.band || 0) : 0, known: !!d };
   });
   out.sort(function (a, b) {
     if (a.known !== b.known) return a.known ? -1 : 1;
@@ -8835,6 +8835,36 @@ function biliAddWord(w) {
   rec.due = 0;
   if (typeof saveState === "function") saveState();
   if (typeof toast === "function") toast("已加入生词本：" + k, "ok");
+  VIEWS.bili();
+}
+
+/* 跳到视频对应时间点 */
+function biliSeek(sec) {
+  const f = document.getElementById("biliFrame");
+  if (!f || !BILI.bvid) { if (typeof toast === "function") toast("先取字幕再跳转", ""); return; }
+  const s = Math.max(0, Math.floor(sec || 0));
+  f.src = "https://player.bilibili.com/player.html?bvid=" + encodeURIComponent(BILI.bvid) +
+    "&page=1&high_quality=1&danmaku=0&autoplay=1&t=" + s;
+  if (typeof toast === "function") toast("已跳到 " + biliTime(s), "ok");
+}
+
+/* 把当前词表里还没加过的词一次性加入生词本 */
+function biliAddAllShown() {
+  const list = biliWords();
+  if (!list.length) { if (typeof toast === "function") toast("还没有词表", ""); return; }
+  if (typeof S === "undefined") return;
+  if (!S.words) S.words = {};
+  let added = 0;
+  list.forEach(function (x) {
+    const k = x.w.toLowerCase();
+    if (S.words[k]) return;
+    const rec = (S.words[k] = { box: 0, due: 0, right: 0, wrong: 0, seen: 0, last: 0, from: "bili" });
+    if (typeof SRS !== "undefined" && SRS.migrate) SRS.migrate(rec);
+    rec.due = 0;
+    added++;
+  });
+  if (typeof saveState === "function") saveState();
+  if (typeof toast === "function") toast(added ? "已加入 " + added + " 个生词" : "这些词都已在生词本里", "ok");
   VIEWS.bili();
 }
 function biliTime(t) {
@@ -8891,7 +8921,7 @@ VIEWS.bili = function () {
   if (BILI.bvid) {
     html += '<div class="card" style="margin-top:12px;padding:0;overflow:hidden">' +
       '<div style="position:relative;padding-bottom:56.25%;height:0">' +
-        '<iframe src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(BILI.bvid) + '&page=1&high_quality=1&danmaku=0" ' +
+        '<iframe id="biliFrame" src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(BILI.bvid) + '&page=1&high_quality=1&danmaku=0" ' +
           'style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen scrolling="no" referrerpolicy="no-referrer"></iframe>' +
       "</div></div>";
     if (BILI.title) html += '<div class="card" style="margin-top:10px;font-size:13.5px;color:var(--text-2)">' + esc(BILI.title) + "</div>";
@@ -8906,7 +8936,7 @@ VIEWS.bili = function () {
         '<button class="btn ' + (BILI.mode === "words" ? "primary" : "ghost") + '" id="biliTabWords" style="padding:6px 14px;font-size:13px">逐词</button>' +
         '<button class="btn ' + (BILI.mode === "lines" ? "primary" : "ghost") + '" id="biliTabLines" style="padding:6px 14px;font-size:13px">字幕原文</button>' +
         (BILI.mode === "words"
-          ? '<button class="btn ghost" id="biliToggleStop" style="padding:6px 12px;font-size:12.5px;margin-left:auto">' +
+          ? '<button class="btn ghost" id="biliAddAll" style="padding:6px 12px;font-size:12.5px">全部加入生词本</button><button class="btn ghost" id="biliToggleStop" style="padding:6px 12px;font-size:12.5px;margin-left:auto">' +
             (BILI.hideStop ? "显示虚词" : "隐藏虚词") + "</button>"
           : "") +
       "</div>";
@@ -8917,6 +8947,8 @@ VIEWS.bili = function () {
         html += '<div class="bw-row">' +
           '<div class="bw-top">' +
             '<b class="bw-w">' + esc(x.w) + "</b>" +
+            (x.band ? '<span class="bw-band">' + x.band + "</span>" : "") +
+            (x.from !== undefined ? '<button class="bw-t" data-t="' + x.from + '" title="跳到这句">' + biliTime(x.from) + "</button>" : "") +
             (x.p ? '<span class="bw-p">' + esc(x.p) + "</span>" : "") +
             '<button class="bw-add" data-w="' + esc(x.w) + '" title="加入生词本">' + (biliInBook(x.w) ? "✓" : "＋") + "</button>" +
             (x.n > 1 ? '<span class="bw-n">×' + x.n + "</span>" : "") +
@@ -8983,6 +9015,9 @@ function biliBind() {
       if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
       if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
       if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      if (e.target.closest("#biliAddAll")) { biliAddAllShown(); return; }
+      const tBtn = e.target.closest(".bw-t");
+      if (tBtn) { biliSeek(parseFloat(tBtn.dataset.t) || 0); return; }
       const addW = e.target.closest(".bw-add");
       if (addW) { biliAddWord(addW.dataset.w); return; }
       const sayW = e.target.closest(".bw-say");
