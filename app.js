@@ -2969,8 +2969,11 @@ function entQuotaText(feature) {
 /* 兑换码：YM1-<天数36进制>-<随机4>-<签名6> */
 function entMakeCode(days) {
   const nonce = entRand(4);
-  const body = "YM1-" + days.toString(36) + "-" + nonce;
-  return body + "-" + entHash(body);
+  /* days 传 0 或 "P" 表示永久码；天数用 36 进制小写，和解析端保持一致 */
+  const perm = days === 0 || String(days).toUpperCase() === "P" || String(days).toLowerCase() === "perm";
+  const tag = perm ? "p" : String(Math.max(1, Number(days) || 1)).toString(36).toLowerCase();
+  const body = "YM1-" + tag + "-" + nonce;
+  return (body + "-" + entHash(body)).toUpperCase();
 }
 
 function entParseCode(code) {
@@ -5135,7 +5138,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b72975b42a8";
+const APP_BUILD = "b3fd7aeab76";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
