@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b70c473525f";
+const APP_BUILD = "b6d358fcc19";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -9025,6 +9025,41 @@ function biliExport() {
   }
 }
 
+
+/* 一句一译：本地/内置翻译优先，词义兜底，有 AI Key 就用 AI 出通顺译文 */
+function biliTranslate(i) {
+  const s = (BILI.subs || [])[i];
+  if (!s) return;
+  const finish = function (txt, tag) {
+    s.cn = txt || "";
+    VIEWS.bili();
+    if (typeof toast === "function" && txt) toast(tag ? tag + txt : txt, "ok");
+  };
+  const byAi = function () {
+    if (typeof aiKeyRead !== "function" || !aiKeyRead() || typeof aiChatByok !== "function") {
+      if (typeof toast === "function") toast("这句没译出来：装个翻译引擎，或填 AI Key", "bad");
+      return;
+    }
+    if (typeof toast === "function") toast("AI 翻译中…", "");
+    aiChatByok([
+      { role: "system", content: "把用户给的英文字幕译成自然的简体中文，只输出译文。" },
+      { role: "user", content: s.content }
+    ], null, { maxTokens: 200, timeout: 30000 }).then(function (t) {
+      finish(String(t || "").trim());
+    }).catch(function () { if (typeof toast === "function") toast("翻译失败", "bad"); });
+  };
+  if (typeof scanTranslateChunk === "function") {
+    scanTranslateChunk(s.content).then(function (zh) {
+      const txt = String(zh || "").trim();
+      const isGloss = /\[[^\]]*\]/.test(txt) && txt.indexOf("·") >= 0;
+      if (txt && !isGloss) { finish(txt); return; }
+      if (typeof aiKeyRead === "function" && aiKeyRead()) { byAi(); return; }
+      finish(txt ? "词义：" + txt : "", "");
+    }).catch(function () { byAi(); });
+    return;
+  }
+  byAi();
+}
 function biliTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return m + ":" + (s < 10 ? "0" : "") + s;
@@ -9138,6 +9173,7 @@ VIEWS.bili = function () {
       BILI.subs.forEach(function (s, i) {
         html += '<div class="rd-sent" data-i="' + i + '">' +
           '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + (BILI.chunk ? biliChunkHtml(s.content) : biliLineHtml(s.content, i)) + "</div>" +
+          (s.cn ? '<div class="rd-cn" style="margin-top:4px;font-size:13px;color:var(--text-2,#374151)">' + esc(s.cn) + "</div>" : "") +
           '<div class="rd-ops">' +
             '<button class="rd-fav" data-i="' + i + '" title="收藏这句">★</button>' +
             '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
@@ -9191,6 +9227,8 @@ function biliBind() {
       if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
       if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
       if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      const trBtn = e.target.closest(".rd-tr");
+      if (trBtn && typeof biliTranslate === "function") { biliTranslate(+trBtn.dataset.i); return; }
       if (e.target.closest("#biliExport")) { biliExport(); return; }
       if (e.target.closest("#biliChunkToggle")) { BILI.chunk = !BILI.chunk; VIEWS.bili(); return; }
       const chip = e.target.closest(".bw-chip[data-band]");
