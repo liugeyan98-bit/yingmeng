@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b786de52bab";
+const APP_BUILD = "bdc34c06297";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -8653,6 +8653,8 @@ const BILI = {
   bvid: "",
   title: "",
   subs: [],        /* [{from, to, content}] */
+  mode: "words",   /* words=逐词 / lines=字幕原文 */
+  hideStop: true,  /* 默认隐藏 the/and 这类虚词 */
   busy: false,
   msg: "",
   sel: -1,
@@ -8771,6 +8773,46 @@ function biliLoad(url) {
   });
 }
 
+
+/* ---------- 逐词精读：把字幕拆成单词表 ---------- */
+const BILI_STOP = {};
+("a about above after again against all am an and any are aren't as at be because been before being below " +
+ "between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each " +
+ "few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself " +
+ "him himself his how how's i i'd i'll i'm i've if in into is isn't it it's its itself let's me more most mustn't " +
+ "my myself no nor not of off on once only or other ought our ours ourselves out over own same shan't she she'd " +
+ "she'll she's should shouldn't so some such than that that's the their theirs them themselves then there there's " +
+ "these they they'd they'll they're they've this those through to too under until up very was wasn't we we'd we'll " +
+ "we're we've were weren't what what's when when's where where's which while who who's whom why why's with won't " +
+ "would wouldn't you you'd you'll you're you've your yours yourself yourselves oh ah um uh yeah yes okay ok just " +
+ "like got get gets going gonna wanna gotta really thing things lot kind sort well now still even much many")
+  .split(/\s+/)
+  .forEach(function (w) { if (w) BILI_STOP[w] = 1; });
+
+function biliWords() {
+  const map = {};
+  (BILI.subs || []).forEach(function (s) {
+    const toks = String(s.content || "").toLowerCase().match(/[a-z][a-z'’-]*/g) || [];
+    toks.forEach(function (raw) {
+      let w = raw.replace(/^[-–—']+/, "").replace(/[-–—]+$/, "").replace(/'s$/, "").replace(/'$/, "");
+      if (w.length < 2) return;
+      if (BILI.hideStop && BILI_STOP[w]) return;
+      if (!map[w]) map[w] = { w: w, n: 0, from: s.from || 0 };
+      map[w].n++;
+    });
+  });
+  const out = Object.keys(map).map(function (k) {
+    const row = map[k];
+    const d = (typeof WORD_MAP !== "undefined" && WORD_MAP[k]) || null;
+    return { w: row.w, n: row.n, from: row.from, p: d ? d.p || "" : "", cn: d ? d.cn || "" : "", known: !!d };
+  });
+  out.sort(function (a, b) {
+    if (a.known !== b.known) return a.known ? -1 : 1;
+    if (b.n !== a.n) return b.n - a.n;
+    return a.w < b.w ? -1 : 1;
+  });
+  return out;
+}
 function biliTime(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return m + ":" + (s < 10 ? "0" : "") + s;
@@ -8832,19 +8874,49 @@ VIEWS.bili = function () {
   }
 
   if (BILI.subs.length) {
-    html += '<div class="card" style="margin-top:12px"><div id="biliBody">';
-    BILI.subs.forEach(function (s, i) {
-      html += '<div class="rd-sent" data-i="' + i + '">' +
-        '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + biliLineHtml(s.content, i) + "</div>" +
-        '<div class="rd-ops">' +
-          '<button class="rd-fav" data-i="' + i + '" title="收藏这句">★</button>' +
-          '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
-          '<button class="rd-tr" data-i="' + i + '" title="整句翻译（需 AI 通行证）">译</button>' +
-        "</div>" +
-        (BILI.sel === i && BILI.word ? readerWordCard(BILI.word) : "") +
+    const words = biliWords();
+    const known = words.filter(function (x) { return x.known; }).length;
+    html += '<div class="card" style="margin-top:12px">' +
+      '<div class="band-head"><b>逐词精读</b><span class="pill">' + words.length + " 词 · 词库收录 " + known + "</span></div>" +
+      '<div style="display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap">' +
+        '<button class="btn ' + (BILI.mode === "words" ? "primary" : "ghost") + '" id="biliTabWords" style="padding:6px 14px;font-size:13px">逐词</button>' +
+        '<button class="btn ' + (BILI.mode === "lines" ? "primary" : "ghost") + '" id="biliTabLines" style="padding:6px 14px;font-size:13px">字幕原文</button>' +
+        (BILI.mode === "words"
+          ? '<button class="btn ghost" id="biliToggleStop" style="padding:6px 12px;font-size:12.5px;margin-left:auto">' +
+            (BILI.hideStop ? "显示虚词" : "隐藏虚词") + "</button>"
+          : "") +
+      "</div>";
+
+    if (BILI.mode === "words") {
+      html += '<div id="biliBody">';
+      words.forEach(function (x) {
+        html += '<div class="bw-row">' +
+          '<div class="bw-top">' +
+            '<b class="bw-w">' + esc(x.w) + "</b>" +
+            (x.p ? '<span class="bw-p">' + esc(x.p) + "</span>" : "") +
+            (x.n > 1 ? '<span class="bw-n">×' + x.n + "</span>" : "") +
+            '<button class="bw-say" data-w="' + esc(x.w) + '" title="发音">🔊</button>' +
+          "</div>" +
+          '<div class="bw-cn">' + (x.cn ? esc(x.cn) : "词库未收录") + "</div>" +
         "</div>";
-    });
-    html += "</div></div>";
+      });
+      html += "</div>";
+    } else {
+      html += '<div id="biliBody">';
+      BILI.subs.forEach(function (s, i) {
+        html += '<div class="rd-sent" data-i="' + i + '">' +
+          '<div class="rd-en"><span class="pill" style="margin-right:6px;font-size:11px">' + biliTime(s.from) + "</span>" + biliLineHtml(s.content, i) + "</div>" +
+          '<div class="rd-ops">' +
+            '<button class="rd-fav" data-i="' + i + '" title="收藏这句">★</button>' +
+            '<button class="rd-say" data-i="' + i + '" title="朗读">🔊</button>' +
+            '<button class="rd-tr" data-i="' + i + '" title="整句翻译（需 AI 通行证）">译</button>' +
+          "</div>" +
+          (BILI.sel === i && BILI.word ? readerWordCard(BILI.word) : "") +
+          "</div>";
+      });
+      html += "</div>";
+    }
+    html += "</div>";
   } else if (!BILI.busy) {
     html += '<div class="card" style="margin-top:12px;color:var(--text-3);font-size:13.5px">还没取字幕：贴链接后点「取字幕」。' +
       "<br>取不到的话，把字幕文字复制到「📚 精读」里也能用同一套点词/收藏。</div>";
@@ -8877,6 +8949,19 @@ function biliBind() {
     BILI.bvid = ""; BILI.title = ""; BILI.subs = []; BILI.msg = ""; BILI.sel = -1; BILI.word = "";
     VIEWS.bili();
   });
+
+  /* 逐词/字幕切换、虚词开关、单词发音（挂在 root 上，两种模式都在） */
+  const rootEl = document.getElementById("view-bili");
+  if (rootEl && !rootEl.__biliBound) {
+    rootEl.__biliBound = true;
+    rootEl.addEventListener("click", function (e) {
+      if (e.target.closest("#biliTabWords")) { BILI.mode = "words"; VIEWS.bili(); return; }
+      if (e.target.closest("#biliTabLines")) { BILI.mode = "lines"; VIEWS.bili(); return; }
+      if (e.target.closest("#biliToggleStop")) { BILI.hideStop = !BILI.hideStop; VIEWS.bili(); return; }
+      const sayW = e.target.closest(".bw-say");
+      if (sayW) { if (typeof speak === "function") speak(sayW.dataset.w); return; }
+    });
+  }
 
   const body = document.getElementById("biliBody");
   if (!body) return;
