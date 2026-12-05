@@ -5124,7 +5124,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b02ba1124c1";
+const APP_BUILD = "b70c473525f";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
@@ -9250,13 +9250,22 @@ function biliBind() {
           VIEWS.bili();
           if (typeof toast === "function") toast(t ? s.cn : "翻译为空", "ok");
         }).catch(function () { s.cn = ""; VIEWS.bili(); if (typeof toast === "function") toast("翻译失败", "bad"); });
-      };
       if (typeof scanTranslateChunk === "function") {
         scanTranslateChunk(s.content).then(function (zh) {
-          if (zh && String(zh).trim()) { s.cn = String(zh).trim(); VIEWS.bili(); if (typeof toast === "function") toast(s.cn, "ok"); }
-          else byAi();
+          const txt = String(zh || "").trim();
+          const isGloss = /\[[^\]]*\]/.test(txt) && txt.indexOf("\u00b7") >= 0;
+          if (txt && !isGloss) {
+            s.cn = txt; VIEWS.bili();
+            if (typeof toast === "function") toast("\u8bd1\u6587\u5df2\u51fa", "ok");
+            return;
+          }
+          if (typeof aiKeyRead === "function" && aiKeyRead()) { byAi(); return; }
+          s.cn = txt ? "\u8bcd\u4e49\uff1a" + txt : "";
+          VIEWS.bili();
+          if (typeof toast === "function") toast(txt ? "\u6ca1\u6709\u7ffb\u8bd1\u5f15\u64ce\uff0c\u5148\u7ed9\u4f60\u9010\u8bcd\u610f\u601d" : "\u8fd9\u53e5\u6ca1\u8bd1\u51fa\u6765", txt ? "" : "bad");
         }).catch(function () { byAi(); });
         return;
+      }
       }
       byAi();
       return;
