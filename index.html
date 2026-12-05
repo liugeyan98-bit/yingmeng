@@ -35,8 +35,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-<link rel="preload" as="script" href="data-core.js?v=bdc34c06297">
-  <link rel="preload" as="script" href="app.js?v=bdc34c06297">
+<link rel="preload" as="script" href="data-core.js?v=bc0dc110e43">
+  <link rel="preload" as="script" href="app.js?v=bc0dc110e43">
   <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#0f1115" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -1232,6 +1232,22 @@ body .m-head-act .icon-btn { width: 42px !important; height: 42px !important; }
 .bw-say { margin-left: auto; border: 0; background: transparent; font-size: 15px; cursor: pointer; padding: 2px 6px; }
 .bw-say:active { transform: scale(.92); }
 .bw-cn { font-size: 13.5px; color: var(--text-2, #374151); margin-top: 3px; line-height: 1.5; }
+/* 逐词表 · 加入生词本按钮 */
+.bw-add {
+  margin-left: auto;
+  min-width: 30px;
+  height: 26px;
+  border-radius: 13px;
+  border: 1px solid var(--line, #e5e7eb);
+  background: var(--card, #fff);
+  color: var(--brand, #0ea5a4);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.bw-add:active { transform: scale(.94); }
+.bw-row .bw-say { margin-left: 4px; }
 </style>
 </head>
 <body>
@@ -1375,9 +1391,9 @@ setTimeout(function () {
 <div id="toast"></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script>window.__BUILD="bdc34c06297";</script>
-<script src="data-core.js?v=bdc34c06297"></script>
-<script src="app.js?v=bdc34c06297"></script>
+<script>window.__BUILD="bc0dc110e43";</script>
+<script src="data-core.js?v=bc0dc110e43"></script>
+<script src="app.js?v=bc0dc110e43"></script>
 <script>
 /* 题库包（阅读/写作/口语手写批次）：打开对应页面时才下载 */
 (function () {
