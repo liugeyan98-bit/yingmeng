@@ -2389,6 +2389,7 @@ VIEWS.settings = function () {
       (typeof APP_BUILD === "string" ? APP_BUILD : "—") +
       '；改了东西但界面没变，就点右边强制刷新</span></div>' +
       '<div style="font-size:11.5px;opacity:.6;margin-top:-4px">壳版本：' + (function () {
+        if (window.AndroidTTS && typeof window.AndroidTTS.shellVersion === "function") { try { return "壳 " + window.AndroidTTS.shellVersion(); } catch (e) {} }
         const m = String(navigator.userAgent || "").match(/YingmengApp\/[\d.]+/);
         return m ? m[0] : "网页版";
       })() + "</div>" +
@@ -2729,6 +2730,24 @@ VIEWS.settings = function () {
 
 function forceUpdateApp() {
   try { toast("正在检查更新…", "ok"); } catch (e) {}
+  /* 优先走原生更新器：下载 APK 后系统直接弹安装，不用手动重装 */
+  if (window.AndroidTTS && typeof window.AndroidTTS.installUpdate === "function") {
+    const vUrl = (typeof ENT_API === "string" ? ENT_API : "") + "/app-version.json?t=" + Date.now();
+    fetch(vUrl).then(function (r) { return r.json(); }).then(function (m) {
+      const cur = (window.AndroidTTS.shellVersion ? String(window.AndroidTTS.shellVersion()) : "");
+      if (m && m.apk && m.version && m.version !== cur) {
+        const can = window.AndroidTTS.canInstall ? !!window.AndroidTTS.canInstall() : true;
+        if (!can && window.AndroidTTS.openInstallPermission) {
+          try { toast("允许「安装未知应用」后再点一次", ""); window.AndroidTTS.openInstallPermission(); return; } catch (e) {}
+        }
+        try { toast("正在下载 " + m.version + " 更新包…", "ok"); } catch (e) {}
+        window.AndroidTTS.installUpdate(m.apk);
+        return;
+      }
+      try { toast("已是最新版本 " + (cur || ""), "ok"); } catch (e) {}
+    }).catch(function () { try { toast("检查更新失败，请检查网络", "bad"); } catch (e) {} });
+    return;
+  }
   const done = function () { location.replace(location.pathname + "?u=" + Date.now()); };
   try {
     if (window.caches && caches.keys) {
@@ -5225,7 +5244,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b060bcc54ce";
+const APP_BUILD = "b541cdbcb0b";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
