@@ -2388,6 +2388,10 @@ VIEWS.settings = function () {
       '<div class="card"><div class="field"><div class="lab"><b>版本与更新</b><span>当前版本 ' +
       (typeof APP_BUILD === "string" ? APP_BUILD : "—") +
       '；改了东西但界面没变，就点右边强制刷新</span></div>' +
+      '<div style="font-size:11.5px;opacity:.6;margin-top:-4px">壳版本：' + (function () {
+        const m = String(navigator.userAgent || "").match(/YingmengApp\/[\d.]+/);
+        return m ? m[0] : "网页版";
+      })() + "</div>" +
       '<button class="btn ghost" id="forceUpdateBtn">检查更新</button></div></div>');
     const b = document.getElementById("forceUpdateBtn");
     if (b) b.addEventListener("click", function () { forceUpdateApp(); });
@@ -5221,7 +5225,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b23cd27a6c5";
+const APP_BUILD = "b060bcc54ce";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
