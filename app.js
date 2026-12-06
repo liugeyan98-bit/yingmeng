@@ -1446,27 +1446,64 @@ function pickVoice() {
   if (!v) v = voiceList.filter(function (x) { return (x.lang || "").toLowerCase().indexOf("en") === 0; })[0];
   return v || null;
 }
-function speak(text, rateOverride) {
-  if (!text) return false;
-  /* 安卓壳里 WebView 没有 speechSynthesis，走原生 TTS */
-  if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
-    try {
-      return !!window.AndroidTTS.speak(String(text), Number(rateOverride || S.settings.rate || 0.95));
-    } catch (e) {}
-  }
-  if (!("speechSynthesis" in window)) return false;
+/* 在线发音兜底：系统没装 TTS 引擎时用有道词典的音频 */
+let speakAudio = null;
+function speakOnline(text, rate) {
   try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = S.settings.accent || "en-US";
-    u.rate = rateOverride || S.settings.rate || 0.95;
-    const v = pickVoice();
-    if (v) u.voice = v;
-    window.speechSynthesis.speak(u);
+    const w = String(text || "").trim();
+    if (!w) return false;
+    const url = "https://dict.youdao.com/dictvoice?audio=" + encodeURIComponent(w) + "&type=" + ((S.settings.accent || "en-US").indexOf("en-GB") === 0 ? 1 : 2);
+    if (speakAudio) { try { speakAudio.pause(); } catch (e) {} }
+    speakAudio = new Audio(url);
+    speakAudio.playbackRate = Math.min(2, Math.max(0.5, Number(rate) || 1));
+    const p = speakAudio.play();
+    if (p && p.catch) p.catch(function () {});
+    window.__ttsChannel = "online";
     return true;
   } catch (e) {
     return false;
   }
+}
+
+/* 声音自检：把三条通路的状态摊开，方便判断问题在哪 */
+function speakDiag() {
+  const out = [];
+  const bridge = !!(window.AndroidTTS && typeof window.AndroidTTS.speak === "function");
+  out.push("原生桥 AndroidTTS：" + (bridge ? "有" : "没有"));
+  if (bridge) {
+    try { out.push("原生引擎状态：" + (window.AndroidTTS.status ? window.AndroidTTS.status() : (window.AndroidTTS.ready() ? "就绪" : "未就绪"))); } catch (e) { out.push("原生状态读取失败：" + e.message); }
+  }
+  out.push("浏览器语音 speechSynthesis：" + (("speechSynthesis" in window) ? ("有，" + (window.speechSynthesis.getVoices() || []).length + " 个音色") : "没有"));
+  out.push("在线兜底：可用（需要联网）");
+  out.push("当前使用通道：" + (window.__ttsChannel || "还没发过音"));
+  return out.join("\n");
+}
+
+function speak(text, rateOverride) {
+  if (!text) return false;
+  const rate = Number(rateOverride || S.settings.rate || 0.95);
+  /* ① 安卓壳原生 TTS（离线、最快） */
+  if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
+    try {
+      if (window.AndroidTTS.speak(String(text), rate)) { window.__ttsChannel = "native"; return true; }
+    } catch (e) {}
+  }
+  /* ② 浏览器内置语音（桌面 Chrome / iOS Safari） */
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = S.settings.accent || "en-US";
+      u.rate = rate;
+      const v = pickVoice();
+      if (v) u.voice = v;
+      window.speechSynthesis.speak(u);
+      window.__ttsChannel = "browser";
+      return true;
+    } catch (e) {}
+  }
+  /* ③ 在线兜底：手机没装 TTS 引擎时靠这个出声 */
+  return speakOnline(text, rate);
 }
 if ("speechSynthesis" in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
@@ -2354,6 +2391,36 @@ VIEWS.settings = function () {
       '<button class="btn ghost" id="forceUpdateBtn">检查更新</button></div></div>');
     const b = document.getElementById("forceUpdateBtn");
     if (b) b.addEventListener("click", function () { forceUpdateApp(); });
+
+  /* 声音自检：装到手机上没声音时，用这里判断是哪一环坏了 */
+  (function addSoundCard() {
+    const host = $("#view-settings");
+    if (!host) return;
+    host.insertAdjacentHTML("beforeend",
+      '<div class="card"><div class="field"><div class="lab"><b>声音自检</b><span>听不到发音时点这里，会告诉你走的是哪条通路</span></div></div>' +
+      '<div id="soundInfo" style="font-size:12.5px;line-height:1.7;color:var(--text-3);white-space:pre-wrap;margin:6px 0 8px">点下面按钮开始</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn ghost" id="sndTest">测试发音</button>' +
+      '<button class="btn ghost" id="sndDiag">查看状态</button>' +
+      '<button class="btn ghost" id="sndOnline">在线发音</button>' +
+      "</div></div>");
+    const info = document.getElementById("soundInfo");
+    const t1 = document.getElementById("sndTest");
+    const t2 = document.getElementById("sndDiag");
+    const t3 = document.getElementById("sndOnline");
+    if (t1) t1.addEventListener("click", function () {
+      const ok = speak("This is a sound test. 音频测试。", 0.95);
+      if (info) info.textContent = (ok ? "已发送发音请求" : "发音请求失败") + "，通道：" + (window.__ttsChannel || "无");
+    });
+    if (t2) t2.addEventListener("click", function () {
+      if (info) info.textContent = speakDiag();
+    });
+    if (t3) t3.addEventListener("click", function () {
+      const ok = speakOnline("online test", 0.95);
+      if (info) info.textContent = ok ? "已用在线音频播放（需要联网听得到）" : "在线音频失败";
+    });
+  })();
+
   })();
 
 
@@ -5154,7 +5221,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "bfb400bc1b4";
+const APP_BUILD = "b23cd27a6c5";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
