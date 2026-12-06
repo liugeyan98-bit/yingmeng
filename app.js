@@ -2744,8 +2744,13 @@ function forceUpdateApp() {
         window.AndroidTTS.installUpdate(m.apk);
         return;
       }
-      try { toast("已是最新版本 " + (cur || ""), "ok"); } catch (e) {}
-    }).catch(function () { try { toast("检查更新失败，请检查网络", "bad"); } catch (e) {} });
+      /* 内核已是最新：仍然要刷新网页缓存（界面更新靠这一步） */
+      try { toast("内核已最新，正在刷新页面…", "ok"); } catch (e) {}
+      setTimeout(function () { location.replace(location.pathname + "?u=" + Date.now()); }, 400);
+    }).catch(function () {
+      try { toast("检查更新失败，先刷新页面试试", ""); } catch (e) {}
+      setTimeout(function () { location.replace(location.pathname + "?u=" + Date.now()); }, 400);
+    });
     return;
   }
   const done = function () { location.replace(location.pathname + "?u=" + Date.now()); };
@@ -5244,7 +5249,7 @@ function showWordlistPreview(key) {
 }
 
 /* ---------- app-meta.js ---------- */
-const APP_BUILD = "b541cdbcb0b";
+const APP_BUILD = "ba0347d2d22";
 
 /* ---------- section-tiers.js ---------- */
 /* =====================================================================
